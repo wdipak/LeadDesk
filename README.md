@@ -43,6 +43,16 @@ Open the [form](http://localhost:5174/#enquiry) and [inbox](http://localhost:517
 Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 3
 ```
 
+### X2 — A daily enquiry report
+
+I’d automate the morning report so the team can plan follow-ups without passing around a CSV of customer details.
+
+1. At 09:00 IST each day, a scheduled GitLab pipeline would run a small Node.js script.
+2. The script would request `GET /api/cron/daily` with the secret header stored in a protected CI variable. It would check yesterday’s date in India and make sure the status and budget counts each add up to the total.
+3. If the checks pass, it would email the team the date and counts, including days with zero enquiries. I’d use the report date to prevent duplicate emails on a retry.
+4. I’d check unusual numbers in **Daily summary → Yesterday** and open the matching enquiries before deciding who needs a follow-up.
+5. A failed job would alert me. If the email is missing by 09:15, I’d check the pipeline history and **Operations → Daily report** to see whether the request reached LeadDesk. I’d fix the failed step and rerun it that day.
+
 ### X3. Qualification and reporting
 
 **What happens if the receiving service is down?** The [status change](server/store.ts) and the delivery record commit together. The [worker](server/delivery.ts) sends JSON to `WEBHOOK_URL` and retries after 1, 5 and 30 minutes. A restart leaves pending work in MongoDB. If the receiver saved a request but its reply was lost, the retry carries the same `Idempotency-Key` so the receiver can recognise it.

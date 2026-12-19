@@ -23,7 +23,7 @@ Changing a lead to **Qualified** automatically sends its details to the configur
 
 Open **Daily summary → Yesterday**. It counts each lead first received between two midnights in India, using its current status and budget. Choose a nonzero count to see the leads behind it. Zero is valid. **Copy summary** copies only the date and totals. If the browser blocks copying, select the displayed text and copy it manually.
 
-The report runs when a reporting tool requests it. **Operations → Daily report** shows the last successful request. Opening the summary does not run the automation.
+**Operations → Daily report** shows the last time a reporting tool successfully requested yesterday’s totals. Opening the dashboard summary leaves that time unchanged. If an expected report is missing, check the totals in **Daily summary → Yesterday** and share the last request time with the operator. Ask them to check the reporting tool and retry the request.
 
 ## If the site stops responding
 
