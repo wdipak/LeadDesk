@@ -111,7 +111,9 @@ svg,
     background-color 0.2s,
     color 0.2s,
     border-color 0.2s,
-    box-shadow 0.25s,
+    box-shadow 0.22s var(--ease),
+    filter 0.18s var(--ease),
+    border-radius 0.32s var(--ease),
     transform 0.25s var(--ease),
     opacity 0.2s;
 }
@@ -123,10 +125,6 @@ select:disabled {
 :focus-visible {
   outline: 3px solid #5a83ff;
   outline-offset: 3px;
-}
-button:not(:disabled):active,
-.primary:active {
-  transform: scale(0.98);
 }
 .row {
   justify-content: space-between;
@@ -142,6 +140,7 @@ nav a,
   padding: 0 19px;
 }
 .primary {
+  border-radius: 22px;
   background: var(--blue);
   color: white;
 }
@@ -335,6 +334,7 @@ select:focus {
   margin-right: -9px;
 }
 .login .primary {
+  border-radius: 27px;
   font-size: 17px;
   width: 100%;
   height: 55px;
@@ -939,6 +939,7 @@ meter::-moz-meter-bar {
 
 @media (hover: hover) {
   .primary:enabled:hover {
+    border-radius: 16px;
     background: #183dbc;
     box-shadow: 0 5px 16px #254fda26;
   }
@@ -978,6 +979,14 @@ meter::-moz-meter-bar {
   .panel > a:hover {
     text-decoration: underline;
   }
+}
+button:enabled:active,
+a:active {
+  filter: brightness(0.94);
+}
+.primary:enabled:active {
+  border-radius: 15px;
+  background-color: #1434a7;
 }
 @media (min-aspect-ratio: 2/1) and (min-width: 761px) {
   .welcome {

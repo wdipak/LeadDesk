@@ -83,8 +83,14 @@ export function EnquiryForm() {
         </section>
       ) : (
         <>
-          <h2>Enquire about Lekha</h2>
-          <p>Tell us about your work and what you need help with.</p>
+          <div className="request-intro">
+            <h2>Enquire about Lekha</h2>
+            <p>
+              Tell us about your business and what you’d like to do with Lekha. We’ll follow up by phone or
+              email.
+            </p>
+            <img src="/ledger.svg" alt="" width="400" height="260" loading="lazy" />
+          </div>
           <form
             className="enquiry"
             onSubmit={submit}

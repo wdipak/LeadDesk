@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/dm-sans'
-import { ArrowRight, ArrowUp } from 'lucide-react'
+import { ArrowRight, ArrowUp, Smartphone } from 'lucide-react'
 import { Features } from './Features'
 import './base.css'
 import { EnquiryForm } from './EnquiryForm'
@@ -37,11 +37,9 @@ function Header() {
           <img src="/lekha.svg" width="46" height="46" alt="" />
           Lekha
         </a>
-        {showLink && (
-          <a className="action" href="#enquiry">
-            Enquire now <ArrowRight />
-          </a>
-        )}
+        <a className="action" href="#enquiry" inert={!showLink}>
+          Enquire now <ArrowRight />
+        </a>
       </nav>
     </header>
   )
@@ -54,14 +52,23 @@ function Lekha() {
       <main>
         <section className="hero wrap" aria-labelledby="intro">
           <div className="copy">
+            <span className="platform">
+              <Smartphone /> For Android 10 and above
+            </span>
             <h1 id="intro">
               Your business,
               <br />
-              in your pocket.
+              in your{' '}
+              <span className="underline">
+                pocket.
+                <svg viewBox="0 0 280 22" aria-hidden="true">
+                  <path d="M4 17Q113 -5 268 5Q288 9 268 13Q145 7 7 21Q1 21 4 17Z" fill="currentColor" />
+                </svg>
+              </span>
             </h1>
             <p>
-              Create invoices, track expenses and prepare GST reports. Lekha is an offline Android app for
-              freelancers and businesses in India.
+              Send GST invoices, track expenses and see who still owes you. Lekha works offline for
+              freelancers and businesses across India.
             </p>
             <a className="action" href="#enquiry">
               Send an enquiry <ArrowRight />

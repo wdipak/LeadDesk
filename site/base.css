@@ -85,10 +85,6 @@ button:disabled {
   outline: 3px solid #325de0;
   outline-offset: 3px;
 }
-button:not(:disabled):active,
-.outline:active {
-  filter: brightness(0.93);
-}
 button,
 a {
   display: inline-flex;
@@ -164,20 +160,6 @@ select {
   top: 50%;
   transform: translateY(-50%);
   right: 14px;
-}
-.primary {
-  background: var(--accent);
-  color: white;
-  height: 46px;
-  border-radius: 6px;
-  padding: 0 22px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-.primary:not(:disabled):hover {
-  background: color-mix(in srgb, var(--accent) 86%, black);
-  box-shadow: 0 4px 14px #1845cc26;
 }
 .spin {
   animation: spin 1s linear infinite;

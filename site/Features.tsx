@@ -8,7 +8,6 @@ import {
   PackageOpen,
   ReceiptText,
   ScanLine,
-  Smartphone,
   HardDrive,
   ClipboardCheck,
 } from 'lucide-react'
@@ -17,32 +16,56 @@ const work = [
   {
     name: 'Freelancers',
     title: 'From the first quote to the final payment',
-    text: 'Send a client an estimate for your services, turn it into an invoice and record their advance. For monthly retainers, review the next bill without typing it all again.',
+    steps: [
+      'Send an estimate for your services.',
+      'Turn it into a GST invoice and record the advance.',
+      'Check the balance before following up with your client.',
+    ],
   },
   {
     name: 'Contractors',
     title: 'Keep track of work on site',
-    text: 'Prepare an estimate, log materials and travel expenses as you go, and set a reminder for the next site visit. Check what the client still owes before you follow up.',
+    steps: [
+      'Quote for labour and materials.',
+      'Log purchases and travel expenses on site.',
+      'Set a reminder for your next client visit.',
+    ],
   },
   {
     name: 'Retailers',
     title: 'Keep the queue moving',
-    text: 'Scan a barcode or add a one-time item, take a split payment and share the receipt. At closing time, check the day’s sales and see what needs restocking.',
+    steps: [
+      'Scan a barcode or add a one-time item.',
+      'Split the payment and share the receipt.',
+      'Review the day’s sales and check for low stock.',
+    ],
   },
   {
     name: 'Wholesalers',
     title: 'Know what’s left to deliver',
-    text: 'Turn a bulk order into delivery challans as goods go out. Check the quantities still pending, invoice the delivered items and follow up on customer credit.',
+    steps: [
+      'Record a bulk order from a customer.',
+      'Create a delivery challan for each shipment.',
+      'Invoice delivered items and check what’s pending.',
+    ],
   },
   {
     name: 'Manufacturers',
     title: 'Follow materials through production',
-    text: 'Record the raw materials you use and the finished goods you make. Track stock transfers and check how many units are available at each location.',
+    steps: [
+      'Record the raw materials you use.',
+      'Add the finished goods to your inventory.',
+      'Track transfers and stock at each location.',
+    ],
   },
   {
     name: 'Pharmacies',
     title: 'Check stock by batch and expiry',
-    text: 'Record batch numbers and expiry dates on purchases. Check quantities by batch and block sales of expired batches when their expiry dates are known.',
+    steps: [
+      'Enter batch numbers and expiry dates on purchases.',
+      'Review quantities by batch.',
+      'Block sales of expired batches with known expiry dates.',
+    ],
   },
 ]
 
@@ -111,13 +134,13 @@ export function Features() {
           <div aria-live="polite" aria-atomic="true">
             <div className="example" key={selected.name}>
               <h3>{selected.title}</h3>
-              <p>{selected.text}</p>
+              <ol>
+                {selected.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
             </div>
           </div>
-          <p className="note">
-            <Smartphone />
-            Android 10 and above
-          </p>
         </div>
         <div className="features">
           {features.map(({ icon: Icon, title, text }, index) => (
