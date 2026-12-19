@@ -7,12 +7,12 @@ import './enquiry.css'
 export function EnquiryForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof Enquiry, string[]>>>({})
   const [failure, setFailure] = useState('')
-  const [sending, setSending] = useState(false)
-  const [sent, setSent] = useState(false)
+  const [stage, setStage] = useState<'ready' | 'sending' | 'sent' | 'again'>('ready')
+  const sending = stage === 'sending'
   const result = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (sent) result.current?.focus()
-  }, [sent])
+    if (stage === 'sent') result.current?.focus()
+  }, [stage])
   function field(name: keyof Enquiry) {
     return {
       name,
@@ -45,7 +45,7 @@ export function EnquiryForm() {
       return
     }
     setErrors({})
-    setSending(true)
+    setStage('sending')
     try {
       const url = import.meta.env.DEV ? '/api/enquiries' : 'https://leaddesk-swdz.onrender.com/api/enquiries'
       const response = await fetch(url, {
@@ -58,32 +58,26 @@ export function EnquiryForm() {
       })
       const data = await response.json()
       if (!response.ok || !data.ok) {
+        setStage('ready')
         setFailure(data.error || 'Could not send your enquiry. Please try again.')
         return
       }
-      setSent(true)
+      setStage('sent')
     } catch {
+      setStage('ready')
       setFailure('We couldn’t confirm delivery. Check your connection and try again.')
-    } finally {
-      setSending(false)
     }
   }
   return (
     <section className="request" id="enquiry" aria-label="Enquiry form">
-      {sent ? (
+      {stage === 'sent' ? (
         <section className="receipt">
           <Check aria-hidden="true" />
           <h2 tabIndex={-1} ref={result}>
             Enquiry received
           </h2>
           <p>Thanks for telling us about your business. We’ll follow up using the details you shared.</p>
-          <button
-            className="outline"
-            onClick={() => {
-              setSent(false)
-              requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.enquiry input')?.focus())
-            }}
-          >
+          <button className="outline" onClick={() => setStage('again')}>
             Send another enquiry
           </button>
         </section>
@@ -103,7 +97,13 @@ export function EnquiryForm() {
           >
             <label>
               Full name
-              <input autoComplete="name" maxLength={100} placeholder="Your full name" {...field('name')} />
+              <input
+                autoFocus={stage === 'again'}
+                autoComplete="name"
+                maxLength={100}
+                placeholder="Your full name"
+                {...field('name')}
+              />
               {error('name')}
             </label>
             <label>

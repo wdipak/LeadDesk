@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+// The public site's content policy disallows runtime code generation.
+if ('document' in globalThis) z.config({ jitless: true })
+
 export const budgets = [
   'Under ₹1,000',
   '₹1,000 – ₹4,999',
