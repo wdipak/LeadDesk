@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --root .",
     "build": "npm run typecheck && vite build && tsc -p tsconfig.server.json",
-    "start": "node --env-file-if-exists=.env dist/server/index.js"
+    "start": "node --env-file-if-exists=.env dist/server/index.js",
+    "benchmark": "npm run build && node scripts/benchmark.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
