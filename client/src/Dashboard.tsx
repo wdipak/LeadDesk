@@ -288,8 +288,8 @@ export function Dashboard({ fail }: { fail: Fail }) {
                   </button>
                 ) : (
                   <>
-                    <p>New Lekha demo requests will appear here.</p>
-                    <a className="outline" href="/">
+                    <p>New Lekha enquiries will appear here.</p>
+                    <a className="outline" href="https://lekha-7qd.pages.dev/#enquiry">
                       View enquiry form
                     </a>
                   </>

@@ -58,7 +58,8 @@ const { result } = concurrently(
       command: 'node --watch --import tsx server/index.ts',
       env: { NODE_ENV: 'development', MONGODB_URI: uri || mongo?.getUri('leaddesk') },
     },
-    { name: 'web', command: 'vite' },
+    { name: 'web', command: 'vite --port 5173 --strictPort' },
+    { name: 'site', command: 'vite --mode pages --port 5174 --strictPort' },
   ],
   { killOthersOn: ['failure', 'success'] },
 )

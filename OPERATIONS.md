@@ -12,7 +12,7 @@ Sign in to the [LeadDesk inbox](https://leaddesk-swdz.onrender.com/admin) and op
 
 ## When someone submits an enquiry
 
-The [Lekha demo form](https://leaddesk-swdz.onrender.com/) sends requests straight to the inbox. It does not email anyone or book a meeting. Refresh the list and clear any filters. Search by email or mobile number. A repeat email or phone number within 24 hours updates the existing lead. Open the lead and expand **Activity → Previous enquiry** to read the earlier message. The inbox date stays at the first submission. Private notes stay with the lead.
+The [Lekha enquiry form](https://lekha-7qd.pages.dev/#enquiry) sends requests straight to the inbox. It does not email anyone or book a meeting. Refresh the list and clear any filters. Search by email or mobile number. A repeat email or phone number within 24 hours updates the existing lead. Open the lead and expand **Activity → Previous enquiry** to read the earlier message. The inbox date stays at the first submission. Private notes stay with the lead.
 
 ## When you mark a lead Qualified
 

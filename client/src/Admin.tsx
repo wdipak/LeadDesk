@@ -55,7 +55,7 @@ export function Admin() {
             LeadDesk
           </a>
           <div className="row">
-            <a className="quiet" href="/">
+            <a className="quiet" href="https://lekha-7qd.pages.dev/">
               <ArrowLeft />
               Lekha
             </a>
@@ -112,7 +112,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
       <form className="card login-card" onSubmit={submit}>
         <img className="login-icon" src="/mark.svg" alt="" width="44" height="44" />
         <h1>Sign in to LeadDesk</h1>
-        <p>Manage demo requests for Lekha.</p>
+        <p>Manage enquiries for Lekha.</p>
         <label>
           Email address
           <input

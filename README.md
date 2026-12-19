@@ -1,8 +1,8 @@
 # LeadDesk
 
-LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Shop owners can request a walkthrough of billing, stock or customer dues. The public form and the password-protected inbox run on one service.
+LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Shop owners can ask about billing, stock or customer dues on Cloudflare Pages. The enquiry goes directly to the Express API on Render, which also hosts the password-protected inbox.
 
-[Request a demo](https://leaddesk-swdz.onrender.com/) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+[Lekha](https://lekha-7qd.pages.dev/) · [Send an enquiry](https://lekha-7qd.pages.dev/#enquiry) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the [form](http://localhost:5173/) and [inbox](http://localhost:5173/admin) in separate tabs. Sign in with the email and password generated in `.local/dev.env`. The development server uses `.local/mongodb` by default and ignores the production `.env` file. Stop it with Ctrl+C.
+Open the [form](http://localhost:5174/#enquiry) and [inbox](http://localhost:5173/admin) in separate tabs. Sign in with the email and password generated in `.local/dev.env`. The development server uses `.local/mongodb` by default and ignores the production `.env` file. Stop it with Ctrl+C.
 
 | Command | What it checks |
 | --- | --- |
@@ -25,7 +25,7 @@ Open the [form](http://localhost:5173/) and [inbox](http://localhost:5173/admin)
 
 ## Try the workflow
 
-1. Submit a fictional demo request with a 10-digit Indian mobile number starting with 6–9. The form displays +91. Setup budget is an estimate from the visitor, and **Not sure yet** is a valid selection.
+1. Submit a fictional enquiry with a 10-digit Indian mobile number starting with 6–9. The form displays +91. Setup budget is an estimate from the visitor, and **Not sure yet** is a valid selection.
 2. Send another message with the same email or phone. Refresh the inbox and search for the lead. Open **Activity → Previous enquiry** to compare the earlier message and budget.
 3. Add a private note. Change **Status** to **Contacted**, then **Qualified**. Check the timestamps and the webhook result. Local delivery stays queued until a destination is configured.
 4. Open **Daily summary → Today**. Select a status or budget with a nonzero count to open its leads. **Export CSV** downloads all matching pages. Earlier messages and private notes stay in the dashboard.
@@ -33,7 +33,7 @@ Open the [form](http://localhost:5173/) and [inbox](http://localhost:5173/admin)
 
 ## How it works
 
-The [React form](client/src/EnquiryForm.tsx) and Express API share a [Zod schema](shared/leads.ts). Express serves the built React client, API and webhook worker in one Node process. The [store](server/store.ts) uses the MongoDB driver and separate `lekha_` collections.
+The [React form](site/EnquiryForm.tsx) and Express API share a [Zod schema](shared/leads.ts). Express serves the built dashboard and API alongside the webhook worker in one Node process. The [store](server/store.ts) uses the MongoDB driver and separate `lekha_` collections.
 
 - **Intake.** `POST /api/enquiries` validates all six fields. A filled honeypot gets a success response and saves nothing. The database counts five attempts per IP in a rolling hour, including invalid submissions and duplicates. Further attempts get HTTP 429 and a retry time.
 - **Duplicates.** A transaction locks the normalized email and phone in a consistent order. A match on either within 24 hours of the last enquiry updates the lead and preserves its earlier message and budget. Status changes and notes leave that window alone. At exactly 24 hours a new lead is created. If the two identifiers match different active leads, the API returns 409 and changes neither.
@@ -56,6 +56,8 @@ Local defaults require no setup. For overrides, copy [.env.example](.env.example
 | `WEBHOOK_URL` | The Render Blueprint resolves `/api/webhooks/qualified` against `RENDER_EXTERNAL_URL`. To use an external receiver, set a trusted absolute HTTPS URL instead. Local development also accepts localhost HTTP. Enabling delivery processes queued events. |
 | `WEBHOOK_SECRET` | Render generates a separate bearer credential for the built-in receiver. This credential stays off external webhook requests. |
 | `PORT`, `NODE_ENV`, `RENDER` | API port defaults to 3000. The launcher sets development mode. Render supplies the port and platform flag. |
+
+To update the public site, run `npm run build:pages` and deploy only `dist/pages` to the Cloudflare Pages project `lekha` with `npx wrangler pages deploy dist/pages --project-name lekha --branch main`. The production form sends JSON without credentials. If a domain changes, update [the form](site/EnquiryForm.tsx), [Pages policy](site/public/_headers), [canonical link](site/index.html), dashboard links and [the API origin check](server/routes.ts) together. Local development proxies the form to the local API.
 
 For Render, connect the repository as a Blueprint using [render.yaml](render.yaml). Allow the service to reach Atlas, enter a database URI with a database name, reviewer credentials and cron secret, and let Render generate the session and webhook secrets. Verify `/api/ready`, sign-in over HTTPS, distinct client IP limits and a synthetic qualification before sharing access. Send the reviewer credentials privately.
 
