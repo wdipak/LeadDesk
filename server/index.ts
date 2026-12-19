@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import mongoose from 'mongoose'
+import { MongoClient } from 'mongodb'
 import { createApp } from './app.js'
 import { readConfig } from './config.js'
 import { Store } from './store.js'
@@ -18,14 +18,15 @@ const {
   webhookUrl,
   receiverSecret,
 } = readConfig(process.env)
+const client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 10000 })
 try {
-  await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 })
+  await client.connect()
 } catch {
   console.error('Could not connect to MongoDB. Check MONGODB_URI and database network access.')
   process.exit(1)
 }
 
-const db = mongoose.connection.db!
+const db = client.db()
 const topology = await db.admin().command({ hello: 1 })
 if (!topology.setName && topology.msg !== 'isdbgrid') {
   throw new Error('LeadDesk requires a MongoDB replica set or sharded cluster for transactions.')
@@ -46,7 +47,14 @@ const app = createApp({
     receiverSecret,
     workerState: () => worker?.state() ?? 'starting',
   },
-  databaseStatus: () => (mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'),
+  databaseStatus: async () => {
+    try {
+      await db.command({ ping: 1 }, { timeoutMS: 3000 })
+      return 'connected'
+    } catch {
+      return 'disconnected'
+    }
+  },
   clientDir: dev ? undefined : fileURLToPath(new URL('../client/', import.meta.url)),
 })
 
@@ -58,7 +66,7 @@ const server = app.listen(port, dev ? '127.0.0.1' : '0.0.0.0', () => {
 function shutdown() {
   worker?.stop()
   server.close(async () => {
-    await mongoose.disconnect()
+    await client.close()
   })
 }
 

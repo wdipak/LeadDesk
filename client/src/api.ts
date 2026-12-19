@@ -2,7 +2,6 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    public retryAfter = 0,
   ) {
     super(message)
   }
@@ -16,11 +15,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
   })
   const data = await res.json().catch(() => null)
   if (!res.ok || !data)
-    throw new ApiError(
-      res.status,
-      data?.error || 'Could not reach LeadDesk. Please try again.',
-      Number(res.headers.get('Retry-After')),
-    )
+    throw new ApiError(res.status, data?.error || 'Could not reach LeadDesk. Please try again.')
   return data
 }
 export function problem(error: unknown) {

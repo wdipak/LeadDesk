@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-labelledby="title desc">
+  <title id="title">Lekha</title>
+  <desc id="desc">One circle gathers the business together. The headline of the hand-drawn name rises into a growth arrow.</desc>
+  <defs>
+    <linearGradient id="jade" gradientUnits="userSpaceOnUse" x1="110" y1="990" x2="950" y2="10">
+      <stop stop-color="#006170"/><stop offset=".53" stop-color="#009E91"/><stop offset="1" stop-color="#08CDB1"/>
+    </linearGradient>
+    <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="174" y1="500" x2="840" y2="500">
+      <stop stop-color="#63DACA"/><stop offset="1" stop-color="#EBFFF4"/>
+    </linearGradient>
+    <linearGradient id="saffron" gradientUnits="userSpaceOnUse" x1="355" y1="436" x2="945" y2="436">
+      <stop stop-color="#FFFFFF"/><stop offset=".12" stop-color="#FFF3D3"/><stop offset=".29" stop-color="#FFCA5D"/><stop offset=".47" stop-color="#FFAA16"/><stop offset=".74" stop-color="#FFBA21"/><stop offset="1" stop-color="#FFDF57"/>
+    </linearGradient>
+  </defs>
+  <path id="ground" fill="url(#jade)" d="M0 0H1000V1000H0Z"/>
+  <g id="orbit" fill="url(#mint)">
+    <path d="M181 280C252 163 372 102 500 102C593 102 679 132 750 189C765 200 750 219 735 208C667 154 588 126 500 126C371 126 254 186 181 280Z"/>
+    <path d="M890 407C895 435 897 464 897 504C897 725 718 898 500 898C349 898 222 809 187 723C254 825 360 874 500 874C705 874 869 711 869 504C869 474 867 445 863 412C861 394 886 390 890 407Z"/>
+  </g>
+  <g id="lettering" fill="#FFFFFF">
+    <path id="vowel-e" d="M199 339C191 322 198 308 214 303C228 298 241 295 254 295C306 295 326 332 346 372L371 421H329L306 387C289 361 275 342 249 342C239 342 230 344 221 347C210 351 203 348 199 339Z"/>
+    <path id="la" d="M324 450H374V653C374 684 324 684 324 653V536C299 524 280 542 280 577C280 605 234 606 234 579C234 565 236 554 240 543C233 535 223 531 211 531C187 531 174 549 174 573C174 607 197 635 231 650C260 663 238 704 209 689C157 663 125 624 125 571C125 521 160 488 204 488C229 488 248 498 262 514C278 494 300 486 324 492Z"/>
+    <path id="kha" fill-rule="evenodd" d="M426 442H477C499 502 502 565 450 582C473 618 513 635 549 635C577 635 606 626 622 611V599C610 607 597 611 582 611C542 611 511 585 511 546C511 507 540 479 580 479C596 479 610 483 622 492V432H672V653C672 684 626 686 622 654C600 669 575 678 545 678C468 678 419 631 399 568C388 542 419 528 431 545C436 552 439 552 443 549C456 541 452 493 426 453ZM622 534C613 523 602 518 589 518C570 518 557 530 557 546C557 563 570 574 589 574C602 574 613 568 622 558Z"/>
+    <path id="vowel-aa" d="M730 364H780V653C780 684 730 684 730 653Z"/>
+  </g>
+  <path id="growth" fill="url(#saffron)" d="M127 413H661C696 413 700 332 757 332H790C818 332 827 301 852 234L813 220C803 217 802 210 810 203L913 120C922 113 931 116 933 128L959 251C961 261 955 267 945 263L905 247C874 333 863 384 798 384H766C741 384 728 461 677 461H127C112 461 103 452 103 437C103 422 112 413 127 413Z"/>
+</svg>

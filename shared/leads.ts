@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
 export const budgets = [
-  'Under ₹50,000',
-  '₹50,000 – ₹1 lakh',
-  '₹1 lakh – ₹5 lakh',
-  '₹5 lakh and above',
+  'Under ₹1,000',
+  '₹1,000 – ₹4,999',
+  '₹5,000 – ₹9,999',
+  '₹10,000 and above',
   'Not sure yet',
 ] as const
 export const statuses = ['new', 'contacted', 'qualified', 'lost'] as const
@@ -32,12 +32,12 @@ export const enquiry = z
   .strict()
 export type Enquiry = z.infer<typeof enquiry>
 export type Contact = Omit<Enquiry, 'website'>
-export interface Lead extends Contact {
+export interface Lead<T = string> extends Contact {
   _id: string
   status: Status
-  createdAt: string
-  updatedAt: string
-  history: { from: Status; to: Status; at: string }[]
+  createdAt: T
+  updatedAt: T
+  history: { from: Status; to: Status; at: T }[]
 }
 export interface Page {
   leads: Lead[]
@@ -45,12 +45,12 @@ export interface Page {
   total: number
   pageSize: number
 }
-export interface Delivery {
-  attemptsLog: { at: string; outcome: string }[]
+export interface Delivery<T = string> {
+  attemptsLog: { at: T; outcome: string }[]
   state: 'pending' | 'sent' | 'failed'
   attempts: number
-  lastAttempt?: string
-  nextAttempt: string
+  lastAttempt?: T
+  nextAttempt: T
   outcome?: string
 }
 

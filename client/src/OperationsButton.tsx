@@ -195,7 +195,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
         {failed > 0 && <p>Ask the operator to check failed deliveries before resending anything.</p>}
         {database !== 'connected' && <p>Ask the operator to check the database connection.</p>}
         {worker === 'disabled' ? (
-          <p>Set up a webhook destination to send queued leads.</p>
+          <p>Ask your operator to configure the webhook destination.</p>
         ) : worker === 'delayed' || worker === 'stopped' ? (
           <p>Ask the operator to check the background worker.</p>
         ) : nextRetry ? (

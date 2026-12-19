@@ -38,7 +38,7 @@ export function registerOperations(
   router: Router,
   { store, workerState, webhookEnabled }: OperationsSettings,
   clock: () => Date,
-  databaseStatus: () => DatabaseStatus,
+  databaseStatus: () => DatabaseStatus | Promise<DatabaseStatus>,
 ) {
   router.get('/admin/overview', async (req, res) => {
     const period = z.enum(['yesterday', 'today']).default('yesterday').safeParse(req.query.period)
@@ -65,7 +65,7 @@ export function registerOperations(
     ])
     res.json({
       checkedAt: clock().toISOString(),
-      database: databaseStatus(),
+      database: await databaseStatus(),
       worker: webhookEnabled ? (workerState?.() ?? 'stopped') : 'disabled',
       lastReport: last ? { date: last.date, at: last.at.toISOString() } : null,
       deliveries: { sent, pending, failed, retrying, nextRetry: next?.nextAttempt.toISOString() ?? null },

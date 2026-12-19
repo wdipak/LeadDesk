@@ -19,22 +19,18 @@ function dateRange(date: string) {
   return { $gte: start, $lt: new Date(+start + day) }
 }
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex')
-type Dated<T> = {
-  [K in keyof T]: K extends 'createdAt' | 'updatedAt' | 'lastAttempt' | 'nextAttempt' ? Date : T[K]
-}
 type ActivityRecord = Activity<Date> & { leadId: string }
-export type RecordLead = Omit<Dated<Lead>, 'history'> & { history: { from: Status; to: Status; at: Date }[] }
+export type RecordLead = Lead<Date>
 interface Expiring {
   _id: string
   expires: Date
 }
-interface Event extends Omit<Dated<Delivery>, 'attemptsLog'> {
+interface Event extends Delivery<Date> {
   _id: string
   leadId: string
   receivedAt?: Date
   createdAt: Date
   payload: { id: string; type: string; at: Date; lead: Omit<RecordLead, 'history'> }
-  attemptsLog: { at: Date; outcome: string }[]
 }
 
 export class Store {
@@ -45,18 +41,18 @@ export class Store {
   private limits
   private locks
   constructor(private db: Db) {
-    this.leads = db.collection<RecordLead>('leads')
-    this.activity = db.collection<ActivityRecord>('activity')
-    this.reports = db.collection<{ _id: string; date: string; at: Date }>('reports')
-    this.events = db.collection<Event>('deliveries')
-    this.limits = db.collection<Expiring & { hits: Date[] }>('limits')
-    this.locks = db.collection<Expiring>('contactLocks')
+    this.leads = db.collection<RecordLead>('lekha_leads')
+    this.activity = db.collection<ActivityRecord>('lekha_activity')
+    this.reports = db.collection<{ _id: string; date: string; at: Date }>('lekha_reports')
+    this.events = db.collection<Event>('lekha_deliveries')
+    this.limits = db.collection<Expiring & { hits: Date[] }>('lekha_limits')
+    this.locks = db.collection<Expiring>('lekha_contactLocks')
   }
   sessionStore() {
     return MongoStore.create({
       client: this.db.client,
       dbName: this.db.databaseName,
-      collectionName: 'sessions',
+      collectionName: 'lekha_sessions',
       autoRemove: 'disabled',
       transformId: hash,
       touchAfter: 8 * 60 * 60,
@@ -64,7 +60,7 @@ export class Store {
   }
   async init() {
     await Promise.all([
-      ...[this.db.collection('sessions'), this.limits, this.locks].map((c) =>
+      ...[this.db.collection('lekha_sessions'), this.limits, this.locks].map((c) =>
         c.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
       ),
       this.leads.createIndex({ email: 1, updatedAt: -1 }),

@@ -537,3 +537,25 @@ it('authenticates qualification receipts and keeps the first timestamp on retry'
   await send(event._id).expect(204)
   expect((await store.events.findOne())!.receivedAt).toEqual(received)
 })
+
+it('keeps the assignment inbox separate from platform records and has no public signup', async () => {
+  await client
+    .db(store.leads.dbName)
+    .collection('leads')
+    .insertOne({ ...contact, workspaceId: 'primary' })
+  await request(app).post('/api/signup').send({}).expect(404)
+  await request(app).post('/api/enquiries/primary').send(contact).expect(404)
+  const agent = await login()
+  const list = await agent.get('/api/admin/leads').expect(200)
+  expect(list.body.total).toBe(0)
+  await post().expect(200)
+  expect(await store.leads.countDocuments()).toBe(1)
+})
+
+it('accepts same-origin enquiries and rejects cross-site or non-JSON posts', async () => {
+  await post().set('Host', 'lekha.test').set('Origin', 'http://lekha.test').expect(200)
+  await post().set('Origin', 'https://other.test').expect(403)
+  await post().set('Sec-Fetch-Site', 'cross-site').expect(403)
+  await request(app).post('/api/enquiries').type('form').send(contact).expect(403)
+  expect(await store.leads.countDocuments()).toBe(1)
+})

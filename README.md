@@ -1,8 +1,8 @@
 # LeadDesk
 
-LeadDesk brings website enquiries into a private inbox. A sales rep can review earlier messages, record a call and qualify a lead without retyping customer details.
+LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Shop owners can request a walkthrough of billing, stock or customer dues. The public form and the password-protected inbox run on one service.
 
-[Live app](https://leaddesk-swdz.onrender.com) · [Dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+[Request a demo](https://leaddesk-swdz.onrender.com/) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the [local app](http://localhost:5173) and choose **Send an enquiry**. For the dashboard, use the email and password generated in `.local/dev.env`. That file and the database in `.local/mongodb` stay on your machine. Stop both servers and MongoDB with Ctrl+C.
+Open the [form](http://localhost:5173/) and [inbox](http://localhost:5173/admin) in separate tabs. Sign in with the email and password generated in `.local/dev.env`. The development server uses `.local/mongodb` by default and ignores the production `.env` file. Stop it with Ctrl+C.
 
 | Command | What it checks |
 | --- | --- |
@@ -25,23 +25,19 @@ Open the [local app](http://localhost:5173) and choose **Send an enquiry**. For 
 
 ## Try the workflow
 
-1. Submit a fictional enquiry with a 10-digit Indian mobile number starting with 6–9. The form supplies +91. Try an invalid number to see inline validation.
-2. Send another message with the same email or phone. Open **Dashboard** and search for that lead. You should see one row. Open **Activity → Previous enquiry** to compare the earlier message and budget.
-3. Add a private note. Change **Status** to **Contacted**, then **Qualified**. Check the timestamps and the webhook result. With no local destination, the event stays queued.
+1. Submit a fictional demo request with a 10-digit Indian mobile number starting with 6–9. The form displays +91. Setup budget is an estimate from the visitor, and **Not sure yet** is a valid selection.
+2. Send another message with the same email or phone. Refresh the inbox and search for the lead. Open **Activity → Previous enquiry** to compare the earlier message and budget.
+3. Add a private note. Change **Status** to **Contacted**, then **Qualified**. Check the timestamps and the webhook result. Local delivery stays queued until a destination is configured.
 4. Open **Daily summary → Today**. Select a status or budget with a nonzero count to open its leads. **Export CSV** downloads all matching pages. Earlier messages and private notes stay in the dashboard.
 5. Choose **Operations** to see database and worker status, webhook totals, scheduled retries and the last successful report request.
 
-![LeadDesk inbox with fictional enquiries](client/public/inbox.webp)
-
-The landing and sign-in pages use a locally cropped [mountain photograph](https://images.unsplash.com/photo-1465056836041-7f43ac27dcb5).
-
 ## How it works
 
-I kept the API, dashboard and webhook worker in a single deployable Node service. React and Vite power the interface. The form and Express API share a [Zod schema](shared/leads.ts). Express serves the built client in production. Mongoose opens the MongoDB connection and the [store](server/store.ts) uses its native client for transactions and queries.
+The [React form](client/src/EnquiryForm.tsx) and Express API share a [Zod schema](shared/leads.ts). Express serves the built React client, API and webhook worker in one Node process. The [store](server/store.ts) uses the MongoDB driver and separate `lekha_` collections.
 
-- **Intake.** `POST /api/enquiries` validates all six fields independently on the server. A filled honeypot gets a normal success response and saves nothing. The database counts five attempts per IP in a rolling hour, including invalid form data and duplicates. Further attempts get HTTP 429 and a retry time.
-- **Duplicates.** I trim and lowercase email, trim phone numbers and match either identifier. A transaction locks both contact keys in a consistent order. A repeat within 24 hours of the last submission updates the lead and preserves the previous message and budget. Status changes and notes leave the window alone. At exactly 24 hours I create a new lead. If email and phone point to different active leads, the API returns 409 and changes neither.
-- **Access.** `POST /api/login` uses [Passport Local](server/auth.ts) with one configured admin. Sessions live in MongoDB for up to eight hours. `POST /api/admin/logout` destroys the session. Changing either credential or the signing secret invalidates older cookies.
+- **Intake.** `POST /api/enquiries` validates all six fields. A filled honeypot gets a success response and saves nothing. The database counts five attempts per IP in a rolling hour, including invalid submissions and duplicates. Further attempts get HTTP 429 and a retry time.
+- **Duplicates.** A transaction locks the normalized email and phone in a consistent order. A match on either within 24 hours of the last enquiry updates the lead and preserves its earlier message and budget. Status changes and notes leave that window alone. At exactly 24 hours a new lead is created. If the two identifiers match different active leads, the API returns 409 and changes neither.
+- **Access.** `POST /api/login` uses [Passport Local](server/auth.ts) and salted scrypt to verify the configured administrator. The signed, HTTP-only session cookie expires after eight hours. Sessions live in MongoDB. Signing out destroys the session. Changing the admin credentials or signing secret invalidates existing cookies.
 - **Inbox.** `GET /api/admin/leads` and `/api/admin/leads.csv` share search, budget, status and IST date filters. The [inbox](server/inbox.ts) shows newest first, 12 per page. A full Indian mobile number searches the indexed phone field. Shorter fragments match name, email or phone. The server streams CSV, escapes quotes and guards against spreadsheet formulas. The browser currently buffers the download.
 - **Activity.** `PATCH /api/admin/leads/:id` records each real status transition and queues the qualification event in one transaction. The same lead path supports `GET /activity`, `POST /notes` and `GET /delivery`. The [worker](server/delivery.ts) sends JSON with a stable event ID and retries failures. The receiver should deduplicate by that ID.
 - **Reporting.** `GET /api/admin/overview` shows yesterday or today. `GET /api/cron/daily` requires the `X-Cron-Secret` header and always reports yesterday. Both count leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts. The cron endpoint returns JSON when called.
@@ -49,14 +45,14 @@ I kept the API, dashboard and webhook worker in a single deployable Node service
 
 ## Configuration and hosting
 
-Local defaults require no setup. For overrides, copy [.env.example](.env.example) to `.env` and restart. Keep credentials private.
+Local defaults require no setup. For overrides, copy [.env.example](.env.example) to `.env.local` for development or `.env` for production and restart. Keep credentials private.
 
 | Variable | Purpose |
 | --- | --- |
 | `MONGODB_URI` | Production connection string with database name. Use an Atlas cluster or replica set with transactions. Leave blank locally for the managed development database. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Single dashboard account. Use a dedicated password for review. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Single dashboard login. Change these in the host settings and restart to rotate credentials. |
 | `SESSION_SECRET` | Stable signing secret generated from at least 32 random bytes. |
-| `CRON_SECRET` | Independent random secret for the daily report caller. |
+| `CRON_SECRET` | Separate secret for the daily report header. |
 | `WEBHOOK_URL` | The Render Blueprint resolves `/api/webhooks/qualified` against `RENDER_EXTERNAL_URL`. To use an external receiver, set a trusted absolute HTTPS URL instead. Local development also accepts localhost HTTP. Enabling delivery processes queued events. |
 | `WEBHOOK_SECRET` | Render generates a separate bearer credential for the built-in receiver. This credential stays off external webhook requests. |
 | `PORT`, `NODE_ENV`, `RENDER` | API port defaults to 3000. The launcher sets development mode. Render supplies the port and platform flag. |
@@ -67,7 +63,7 @@ UptimeRobot checks the [hosted readiness endpoint](https://leaddesk-swdz.onrende
 
 ## Part 3 — Login review
 
-The sample route assumes a users collection. I kept this exercise separate from LeadDesk's single environment-backed account.
+The sample route assumes a users collection. I kept this exercise separate from LeadDesk’s Passport implementation.
 
 | Problem in the supplied handler | Fix |
 | --- | --- |
@@ -154,7 +150,7 @@ Twenty staff need individual accounts and protection against stale edits. I’d 
 
 ## With two more days
 
-I’d spend the first day on staff accounts, note attribution and concurrent edits. On the second day I’d test the substring index with real search patterns, benchmark larger exports and add a way to retry failed deliveries after checking the receiving tool.
+I’d spend the first day adding individual staff logins and recording who changed each lead. On the second day I’d test the substring index with real search patterns, benchmark larger exports and add a way to retry failed deliveries after checking the receiving tool.
 
 ## X1 — SOP-07
 

@@ -6,7 +6,8 @@ import { parseEnv } from 'node:util'
 import concurrently from 'concurrently'
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
 
-if (existsSync('.env')) process.loadEnvFile()
+// Development stays local even when .env holds production credentials.
+if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 
 const secret = () => randomBytes(32).toString('base64url')
 const defaults = {

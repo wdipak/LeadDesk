@@ -14,18 +14,19 @@ export interface Settings extends AuthSettings, OperationsSettings {
   receiverSecret?: string
 }
 
-export function routes(settings: Settings, databaseStatus: () => DatabaseStatus) {
+export function routes(settings: Settings, databaseStatus: () => DatabaseStatus | Promise<DatabaseStatus>) {
   const { store, clock = () => new Date() } = settings
   const router = express.Router()
   const body = express.json({ limit: '24kb' })
   router.use(requestLog)
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')
+    const origin = req.get('origin')
     if (
       !['GET', 'HEAD'].includes(req.method) &&
       (!req.is('application/json') ||
         req.get('sec-fetch-site') === 'cross-site' ||
-        (req.get('origin') && req.get('origin') !== req.protocol + '://' + req.get('host')))
+        (origin && origin !== req.protocol + '://' + req.get('host')))
     ) {
       return res.status(403).json({ error: 'Use a same-origin JSON request.' })
     }

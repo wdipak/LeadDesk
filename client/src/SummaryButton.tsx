@@ -150,7 +150,7 @@ function Report({ report, webhook, period, view }: Overview & { period: Period; 
         <p>
           All dates · {webhook.pending} pending · {webhook.failed} failed
         </p>
-        {!webhook.enabled && <p>Leads stay in the queue until a destination is set.</p>}
+        {!webhook.enabled && <p>Ask your operator to configure the webhook destination.</p>}
         {webhook.failed > 0 && (
           <p>Some deliveries ran out of retries. Ask your operator to check the delivery logs.</p>
         )}

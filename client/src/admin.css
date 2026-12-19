@@ -1,158 +1,123 @@
-.admin:has(.login) {
-  background:
-    linear-gradient(to bottom, #f9fcff 0%, #eef6ffae 27%, #d7eaff20 62%, #16387c30 100%),
-    url('/ridge.webp') center bottom / cover no-repeat;
+.admin-bar {
+  background: white;
+  border-bottom: 1px solid var(--line);
 }
-.admin:has(.login) .mast {
-  background: transparent;
-  border: 0;
-  animation: enter-header 0.34s ease-out backwards;
+.admin-bar > .row {
+  height: 72px;
+}
+.admin-bar .brand {
+  font-size: 23px;
+}
+.admin-bar .brand img {
+  width: 27px;
+}
+.admin-bar .quiet {
+  padding: 8px 0;
+  gap: 6px;
+}
+.admin-bar button.quiet {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
 }
 .login {
   flex: 1;
   display: grid;
   place-items: center;
-  padding-block: 30px clamp(48px, 10vh, 120px);
+  padding: 38px 5% 9vh;
+  background: radial-gradient(ellipse at 50% 12%, #ebeaff, transparent 67%), var(--paper);
 }
 .login-card {
-  width: min(100%, 440px);
-  padding: 38px 40px 40px;
-  border-radius: 24px;
-  background: linear-gradient(170deg, #f4f9ff, #fff 40%);
-  box-shadow:
-    0 0 0 6px #ffffff59,
-    0 30px 90px -20px #0a2b724d,
-    0 6px 18px #0a2b720a,
-    inset 0 0 0 1px #fff;
-}
-.login-mark {
-  width: 56px;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  margin: 0 auto 22px;
-  background: linear-gradient(150deg, #588bfe, #2556e8 63%, #1c3cc6);
+  width: min(100%, 430px);
   border-radius: 16px;
-  box-shadow:
-    inset 0 2px 2px #ffffff59,
-    inset 0 -2px 4px #001a8826,
-    0 6px 14px -4px #2158de70;
-}
-.login-mark::before {
-  content: '';
-  width: 63%;
-  aspect-ratio: 1;
-  background: white;
-  mask: url('/mark.svg') center / contain no-repeat;
+  box-shadow: 0 18px 54px -18px #141a561f;
 }
 .login-card h1 {
-  text-align: center;
-  font-size: clamp(28px, 6vw, 36px);
+  font-size: 30px;
 }
-.login-card h1 span {
-  color: var(--accent);
+.login-icon {
+  margin-bottom: 22px;
 }
 .login-card p {
-  margin: 10px 0 30px;
-  color: var(--muted);
   font-size: 15px;
-  text-align: center;
+  color: var(--muted);
+  margin: 9px 0 28px;
+}
+.login-card label + label {
+  margin-top: 19px;
 }
 .login-card .primary {
   width: 100%;
   margin-top: 25px;
 }
-.login-card .primary:has([role='timer']) {
-  background: var(--paper);
-  color: var(--muted);
-  opacity: 1;
-  font-variant-numeric: tabular-nums;
-}
 .login-card small {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-  align-items: center;
+  display: block;
+  margin-top: 16px;
 }
-.credential,
+.password,
 .search {
   position: relative;
 }
-.credential {
+.password input {
+  padding-right: 47px;
   margin-top: 8px;
 }
-.credential + label {
-  margin-top: 20px;
-}
-.credential input {
-  padding: 0 42px;
-  height: 50px;
-}
-.credential > svg,
 .search svg {
   position: absolute;
-  left: 14px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--muted);
-  pointer-events: none;
-}
-.credential:focus-within > svg,
-.password button:hover {
-  color: var(--accent);
 }
 .password button {
   position: absolute;
-  inset: 3px 3px 3px auto;
+  inset: 11px 3px 3px auto;
   width: 40px;
-  border-radius: 8px;
   color: var(--muted);
+  border-radius: 5px;
 }
 .password button:hover {
-  background: var(--paper);
+  background: var(--ice);
+  color: var(--accent);
 }
-@media (max-width: 620px) {
-  .admin:has(.login) {
-    background-position:
-      center,
-      20% bottom;
+@media (max-width: 720px) {
+  .admin .wrap {
+    width: 92%;
+  }
+  .admin-bar .brand {
+    font-size: 20px;
+  }
+  .admin-bar .brand img {
+    width: 22px;
+  }
+  .admin-bar .row {
+    gap: 10px;
+  }
+  .admin-bar .quiet {
+    font-size: 13px;
+  }
+  .admin-bar button.quiet {
+    padding-left: 10px;
+  }
+  .admin-bar .quiet svg {
+    display: none;
   }
   .login-card {
-    padding: 30px clamp(19px, 6vw, 32px);
-    border-radius: 20px;
+    padding: 26px;
   }
-  .login-card p {
-    margin-bottom: 24px;
+  .login-card h1 {
+    font-size: 26px;
   }
-  .login-mark {
-    width: 50px;
-    margin-bottom: 18px;
-  }
-}
-@media (max-height: 690px) {
-  .login {
-    padding-block: 12px 32px;
-  }
-  .login-card {
-    padding-block: 24px;
-  }
-  .login-mark {
-    width: 42px;
-    margin-bottom: 14px;
-    border-radius: 12px;
-  }
-  .login-card p {
-    margin-bottom: 20px;
+  .admin-bar > .row {
+    height: 60px;
   }
 }
 .dashboard {
-  padding: 52px 0 70px;
+  padding: 40px 0 70px;
 }
 .dash-title {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 .dash-title h1 {
-  font-size: 48px;
+  font-size: 34px;
 }
 .quiet {
   font-size: 14px;
@@ -164,7 +129,7 @@
 }
 .list {
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 7px;
   background: white;
   overflow: hidden;
 }
@@ -196,7 +161,7 @@
 .square {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: 7px;
   border: 1px solid var(--line);
   flex-shrink: 0;
 }
@@ -271,20 +236,15 @@
   font-weight: 630;
 }
 .avatar {
-  border-radius: 50%;
+  border-radius: 6px;
   width: 36px;
   height: 36px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: #dfe9ff;
+  background: #eef0f8;
 }
-.lead:nth-child(3n) .avatar {
-  background: #e7e3ff;
-}
-.lead:nth-child(3n + 1) .avatar {
-  background: #d6efff;
-}
+
 .person em {
   display: block;
   font-size: 13px;
@@ -368,15 +328,16 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog[open] {
-  animation: slide 0.26s ease-out both;
+  animation: slide 0.16s ease-out both;
 }
 dialog::backdrop {
   background: #0b183d5c;
-  animation: fade 0.25s both;
+  animation: fade 0.14s both;
 }
 @keyframes slide {
   from {
-    transform: translateX(100%);
+    opacity: 0;
+    transform: translateX(10px);
   }
 }
 @keyframes fade {
@@ -432,9 +393,7 @@ dialog::backdrop {
 .details ol {
   margin: 18px 0 0 5px;
 }
-.details li:first-child {
-  animation: rise 0.25s both;
-}
+
 .details li {
   border-left: 1px solid var(--line);
   position: relative;
@@ -477,7 +436,7 @@ dialog::backdrop {
     margin-bottom: 22px;
   }
   .dash-title h1 {
-    font-size: 36px;
+    font-size: 32px;
   }
   .tools {
     display: grid;
@@ -569,29 +528,22 @@ dialog::backdrop {
     right: 5px;
   }
 }
-.dash-title h1 span {
-  color: var(--accent);
-}
+
 .lead > svg {
   color: var(--muted);
 }
 .avatar {
   font-size: 13px;
   font-weight: 640;
-  color: #28489a;
+  color: #4d5871;
 }
-.lead:nth-child(3n) .avatar {
-  color: #584292;
-}
-.lead:nth-child(3n + 1) .avatar {
-  color: #185579;
-}
+
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-weight: 590;
-  border-radius: 20px;
+  border-radius: 5px;
 }
 .badge:before {
   content: '';
@@ -612,9 +564,29 @@ dialog::backdrop {
   margin-top: 5px;
 }
 @media (max-width: 670px) {
-  .dashboard .tools .status-filter {
-    grid-row: 3;
+  .tools {
+    grid-template-columns: minmax(0, 1fr) 42px;
   }
+  .tools .budget-filter,
+  .tools .status-filter {
+    grid-column: 1/-1;
+  }
+  .tools .square {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .tools .search {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .tools .primary {
+    grid-column: 1/-1;
+  }
+  .admin-actions .outline {
+    flex: 1;
+    white-space: nowrap;
+  }
+
   .dash-title {
     flex-wrap: wrap;
   }
@@ -660,7 +632,6 @@ dialog::backdrop {
 }
 .note {
   margin-block: 14px;
-  animation: rise 0.22s ease-out;
 }
 .note textarea {
   height: 90px;
@@ -789,9 +760,7 @@ dialog::backdrop {
 .admin-actions {
   gap: 12px;
 }
-.admin-actions > .quiet {
-  margin-left: 8px;
-}
+
 .operations h2 span,
 .totals dd {
   color: var(--accent);
@@ -865,9 +834,7 @@ dialog::backdrop {
     flex: 1;
     gap: 8px;
   }
-  .admin-actions > .quiet {
-    margin-left: auto;
-  }
+
   .admin-actions .outline {
     font-size: 13px;
     padding: 9px;
@@ -875,13 +842,6 @@ dialog::backdrop {
   }
 }
 @media (max-width: 435px) {
-  .admin-actions > .quiet span {
-    display: none;
-  }
-  .admin-actions > .quiet {
-    min-width: 32px;
-    min-height: 38px;
-  }
   .services div {
     font-size: 13px;
   }

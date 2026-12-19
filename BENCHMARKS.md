@@ -2,6 +2,8 @@
 
 At 50,000 leads per day the average intake is **0.58 requests per second**. The dataset grows by 1.5 million rows in 30 days and 18.25 million in a year. My first bottleneck was inbox reads. With one million rows, each simultaneous page request was counting every status again.
 
+These figures come from the earlier local single-inbox benchmark. The current harness uses the Lekha collections. Production performance on Render and Atlas can differ.
+
 ## What changed
 
 I ran the same k6 workloads before and after changing the inbox queries. The table shows HTTP p95 in milliseconds at one million leads. Lower is better.
