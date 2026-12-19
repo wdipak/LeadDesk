@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, LogOut } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  LogOut,
+  LockKeyhole,
+  Mail,
+  Inbox,
+} from 'lucide-react'
 import { api, ApiError, problem } from './api'
 import { Dashboard } from './Dashboard'
+import { SummaryButton } from './SummaryButton'
+import { OperationsButton } from './OperationsButton'
 import './admin.css'
 
 export function Admin() {
@@ -45,47 +57,74 @@ export function Admin() {
         <LoaderCircle className="spin" aria-label="Checking session" />
       </main>
     )
-  const signedIn = state === 'signed-in'
-  return (
-    <div className="site admin">
-      <header className="admin-bar">
-        <div className="wrap row">
-          <a className="brand" href="/admin">
-            <img src="/mark.svg" alt="" />
-            LeadDesk
-          </a>
-          <div className="row">
-            <a className="quiet" href="https://lekha-7qd.pages.dev/">
-              <ArrowLeft />
-              Lekha
-            </a>
-            {signedIn && (
-              <button className="quiet" onClick={logout}>
-                <LogOut />
-                Sign out
-              </button>
-            )}
+  const brand = (
+    <a className="brand" href="/admin">
+      <img src="/mark.svg" alt="" width="42" height="42" />
+      LeadDesk
+    </a>
+  )
+  const website = (
+    <a
+      className="quiet website"
+      aria-label="Lekha website"
+      title="Lekha website"
+      href="https://lekha-7qd.pages.dev/"
+    >
+      <span>Lekha website</span> <ArrowUpRight />
+    </a>
+  )
+  const notice = error && (
+    <p className="notice" role="alert">
+      {error}
+    </p>
+  )
+  if (state === 'signed-out')
+    return (
+      <main className="welcome">
+        <div className="landscape">{brand}</div>
+        <div className="login">
+          {website}
+          <div className="credentials">
+            {notice}
+            <Login
+              onSuccess={() => {
+                setState('signed-in')
+                setError('')
+              }}
+            />
           </div>
         </div>
-      </header>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
+      </main>
+    )
+  return (
+    <Dashboard
+      fail={fail}
+      header={(view, clear) => (
+        <>
+          <header>
+            <div className="wrap row masthead">
+              {brand}
+              <nav aria-label="Workspace">
+                <a aria-current="page" href="#root" onClick={clear}>
+                  <Inbox />
+                  Inbox
+                </a>
+                <SummaryButton fail={fail} view={view} />
+                <OperationsButton fail={fail} />
+              </nav>
+              <div className="account">
+                {website}
+                <button className="quiet" onClick={logout}>
+                  <LogOut />
+                  Sign out
+                </button>
+              </div>
+            </div>
+          </header>
+          {notice}
+        </>
       )}
-      {signedIn ? (
-        <main>
-          <Dashboard fail={fail} />
-        </main>
-      ) : (
-        <Login
-          onSuccess={() => {
-            setState('signed-in')
-            setError('')
-          }}
-        />
-      )}
-    </div>
+    />
   )
 }
 
@@ -108,55 +147,54 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
     }
   }
   return (
-    <main className="login">
-      <form className="card login-card" onSubmit={submit}>
-        <img className="login-icon" src="/mark.svg" alt="" width="44" height="44" />
-        <h1>Sign in to LeadDesk</h1>
-        <p>Manage enquiries for Lekha.</p>
-        <label>
-          Email address
-          <input
-            type="email"
-            name="email"
-            id="email"
-            maxLength={254}
-            required
-            autoComplete="username"
-            placeholder="you@company.com"
-          />
-        </label>
-        <label htmlFor="password">Password</label>
-        <div className="password">
-          <input
-            id="password"
-            type={show ? 'text' : 'password'}
-            name="password"
-            required
-            maxLength={1024}
-            autoComplete="current-password"
-            placeholder="Enter your password"
-          />
-          <button
-            type="button"
-            aria-label={show ? 'Hide password' : 'Show password'}
-            onClick={() => setShow(!show)}
-          >
-            {show ? <EyeOff /> : <Eye />}
-          </button>
-        </div>
-        {error && <small role="alert">{error}</small>}
-        <button className="primary" disabled={busy}>
-          {busy ? (
-            <>
-              Signing in <LoaderCircle className="spin" />
-            </>
-          ) : (
-            <>
-              Sign in <ArrowRight />
-            </>
-          )}
+    <form onSubmit={submit}>
+      <h1>Welcome back</h1>
+      <p>Sign in to manage your Lekha enquiries.</p>
+      <label htmlFor="email">Email address</label>
+      <div className="field">
+        <Mail />
+        <input
+          type="email"
+          name="email"
+          id="email"
+          maxLength={254}
+          required
+          autoComplete="username"
+          placeholder="you@company.com"
+        />
+      </div>
+      <label htmlFor="password">Password</label>
+      <div className="field password">
+        <LockKeyhole />
+        <input
+          id="password"
+          type={show ? 'text' : 'password'}
+          name="password"
+          required
+          maxLength={1024}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+        />
+        <button
+          type="button"
+          aria-label={show ? 'Hide password' : 'Show password'}
+          onClick={() => setShow(!show)}
+        >
+          {show ? <EyeOff /> : <Eye />}
         </button>
-      </form>
-    </main>
+      </div>
+      {error && <small role="alert">{error}</small>}
+      <button className="primary" disabled={busy}>
+        {busy ? (
+          <>
+            Signing in <LoaderCircle className="spin" />
+          </>
+        ) : (
+          <>
+            Sign in <ArrowRight />
+          </>
+        )}
+      </button>
+    </form>
   )
 }

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Activity, CalendarClock, Database, LoaderCircle, Radio, RefreshCw, Webhook, X } from 'lucide-react'
+import { Panel } from './Panel'
+import { useEffect, useState } from 'react'
+import { Activity, CalendarClock, Database, LoaderCircle, Radio, RefreshCw, Webhook } from 'lucide-react'
 import type { Operations } from '../../shared/health'
 import { api } from './api'
 import { reportDate } from './SummaryButton'
@@ -18,7 +19,6 @@ function time(iso: string) {
 }
 
 export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<Operations>()
   const [error, setError] = useState('')
@@ -56,35 +56,20 @@ export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
 
   return (
     <>
-      <button
-        className="outline"
-        onClick={() => {
-          setOpen(true)
-          dialog.current?.showModal()
-        }}
-      >
+      <button className="outline" onClick={() => setOpen(true)}>
         <Activity />
         Operations
       </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="operations-title"
-        onClose={() => {
-          setOpen(false)
-          setData(undefined)
-          setError('')
-        }}
-        onClick={(e) => {
-          if (e.target === dialog.current) dialog.current.close()
-        }}
-      >
-        <div className="details operations">
-          <div className="row">
-            <strong id="operations-title">System operations</strong>
-            <button className="square" aria-label="Close operations" onClick={() => dialog.current?.close()}>
-              <X />
-            </button>
-          </div>
+      {open && (
+        <Panel
+          className="operations"
+          title="System operations"
+          close={() => {
+            setOpen(false)
+            setData(undefined)
+            setError('')
+          }}
+        >
           {error ? (
             <div role="alert" className="notice">
               Status unavailable. {error}
@@ -105,8 +90,8 @@ export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
               </button>
             </div>
           )}
-        </div>
-      </dialog>
+        </Panel>
+      )}
     </>
   )
 }

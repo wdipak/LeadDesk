@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChartColumn, ChevronRight, LoaderCircle, X } from 'lucide-react'
+import { Panel } from './Panel'
+import { useEffect, useState } from 'react'
+import { ArrowRight, ChartColumn, ChevronRight, LoaderCircle } from 'lucide-react'
 import { budgets, statuses, type Overview, type Status } from '../../shared/leads'
 import { api } from './api'
 
@@ -16,7 +17,6 @@ export function reportDate(date: string) {
 }
 
 export function SummaryButton({ fail, view }: { fail: (error: unknown) => string; view: View }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [period, setPeriod] = useState<Period>()
   const [data, setData] = useState<Overview>()
   const [error, setError] = useState('')
@@ -41,30 +41,11 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
   }, [period, fail, retry])
   return (
     <>
-      <button
-        className="outline"
-        onClick={() => {
-          choose('yesterday')
-          dialog.current?.showModal()
-        }}
-      >
+      <button className="outline" onClick={() => choose('yesterday')}>
         <ChartColumn /> Daily summary
       </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="summary-title"
-        onClose={() => setPeriod(undefined)}
-        onClick={(e) => {
-          if (e.target === dialog.current) dialog.current.close()
-        }}
-      >
-        <div className="details summary">
-          <div className="row">
-            <strong id="summary-title">Daily summary</strong>
-            <button className="square" aria-label="Close summary" onClick={() => dialog.current?.close()}>
-              <X />
-            </button>
-          </div>
+      {period && (
+        <Panel className="summary" title="Daily summary" close={() => setPeriod(undefined)}>
           <div className="period" role="group" aria-label="Reporting day">
             {(['yesterday', 'today'] as const).map((p) => (
               <button key={p} aria-pressed={period === p} onClick={() => choose(p)}>
@@ -84,7 +65,7 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
                 Try again
               </button>
             </div>
-          ) : !data || !period ? (
+          ) : !data ? (
             <div className="empty" role="status">
               <LoaderCircle className="spin" /> Loading summary…
             </div>
@@ -93,13 +74,13 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
               {...data}
               period={period}
               view={(...args) => {
-                dialog.current?.close()
+                setPeriod(undefined)
                 view(...args)
               }}
             />
           )}
-        </div>
-      </dialog>
+        </Panel>
+      )}
     </>
   )
 }

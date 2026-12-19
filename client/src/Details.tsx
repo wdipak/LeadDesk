@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, Mail, Phone, NotebookPen, X } from 'lucide-react'
+import { Panel } from './Panel'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ChevronDown, Mail, Phone, NotebookPen } from 'lucide-react'
 import { statuses, type Activity, type Delivery, type Lead, type Status } from '../../shared/leads'
 import { api } from './api'
 import { date, title } from './format'
@@ -16,16 +17,9 @@ export function Details({
   update: (next: Lead) => void
   fail: Fail
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [delivery, setDelivery] = useState<{ delivery: Delivery | null; enabled: boolean }>()
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    dialog.querySelector('button')?.focus()
-    return () => dialog.close()
-  }, [])
   useEffect(() => {
     setDelivery(undefined)
     const controller = new AbortController()
@@ -64,96 +58,78 @@ export function Details({
   }
   const event = delivery?.delivery
   return (
-    <dialog
-      ref={ref}
-      aria-label="Lead details"
-      onCancel={(e) => {
-        e.preventDefault()
-        if (!busy) close()
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current && !busy) close()
-      }}
-    >
-      <div className="details">
-        <div className="row">
-          <strong>Lead details</strong>
-          <button className="square" disabled={busy} aria-label="Close details" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <h2>{lead.name}</h2>
-        <p>{lead.company}</p>
-        <a href={'mailto:' + lead.email}>
-          <Mail />
-          {lead.email}
-        </a>
-        <a href={'tel:+91' + lead.phone}>
-          <Phone />
-          +91 {lead.phone}
-        </a>
-        <div className="row status-row">
-          <b>Status</b>
-          <span className="select">
-            <select
-              aria-label="Lead status"
-              value={lead.status}
-              disabled={busy}
-              onChange={(e) => change(e.target.value as Status)}
-            >
-              {statuses.map((s) => (
-                <option value={s} key={s}>
-                  {title(s)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
-          </span>
-        </div>
-        {error && <small role="alert">{error}</small>}
-        <h3>Setup budget</h3>
-        <p>{lead.budget}</p>
-        <h3>Message</h3>
-        <p className="message">{lead.message}</p>
-        {event && (
-          <div className="delivery" role="status">
-            <b>Qualification webhook</b>
-            <p>
-              {event.state === 'sent'
-                ? 'Delivered'
-                : event.state === 'failed'
-                  ? 'Failed after all attempts'
-                  : !delivery.enabled
-                    ? 'Queued · destination not configured'
-                    : event.attempts
-                      ? 'Retry scheduled'
-                      : 'Queued'}
-              {event.outcome && ' · ' + event.outcome}
-            </p>
-            {event.attemptsLog.length > 1 ? (
-              <details>
-                <summary>View {event.attempts} attempts</summary>
-                {event.attemptsLog.map((attempt, i) => (
-                  <p key={i}>
-                    {date(attempt.at, true)} · {attempt.outcome}
-                  </p>
-                ))}
-              </details>
-            ) : (
-              event.lastAttempt && (
-                <p>
-                  Attempt {event.attempts} · {date(event.lastAttempt, true)}
-                </p>
-              )
-            )}
-            {event.state === 'pending' && delivery.enabled && event.attempts > 0 && (
-              <p>Next attempt · {date(event.nextAttempt, true)}</p>
-            )}
-          </div>
-        )}
-        <Timeline lead={lead} fail={fail} busy={busy} setBusy={setBusy} />
+    <Panel className="details" title="Lead details" close={close} busy={busy}>
+      <h2>{lead.name}</h2>
+      <p>{lead.company}</p>
+      <a href={'mailto:' + lead.email}>
+        <Mail />
+        {lead.email}
+      </a>
+      <a href={'tel:+91' + lead.phone}>
+        <Phone />
+        +91 {lead.phone}
+      </a>
+      <div className="row status-row">
+        <b>Status</b>
+        <span className="select">
+          <select
+            aria-label="Lead status"
+            value={lead.status}
+            disabled={busy}
+            onChange={(e) => change(e.target.value as Status)}
+          >
+            {statuses.map((s) => (
+              <option value={s} key={s}>
+                {title(s)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown />
+        </span>
       </div>
-    </dialog>
+      {error && <small role="alert">{error}</small>}
+      <h3>Setup budget</h3>
+      <p>{lead.budget}</p>
+      <h3>Message</h3>
+      <p className="message">{lead.message}</p>
+      {event && (
+        <div className="delivery" role="status">
+          <b>Qualification webhook</b>
+          <p>
+            {event.state === 'sent'
+              ? 'Delivered'
+              : event.state === 'failed'
+                ? 'Failed after all attempts'
+                : !delivery.enabled
+                  ? 'Queued · destination not configured'
+                  : event.attempts
+                    ? 'Retry scheduled'
+                    : 'Queued'}
+            {event.outcome && ' · ' + event.outcome}
+          </p>
+          {event.attemptsLog.length > 1 ? (
+            <details>
+              <summary>View {event.attempts} attempts</summary>
+              {event.attemptsLog.map((attempt, i) => (
+                <p key={i}>
+                  {date(attempt.at, true)} · {attempt.outcome}
+                </p>
+              ))}
+            </details>
+          ) : (
+            event.lastAttempt && (
+              <p>
+                Attempt {event.attempts} · {date(event.lastAttempt, true)}
+              </p>
+            )
+          )}
+          {event.state === 'pending' && delivery.enabled && event.attempts > 0 && (
+            <p>Next attempt · {date(event.nextAttempt, true)}</p>
+          )}
+        </div>
+      )}
+      <Timeline lead={lead} fail={fail} busy={busy} setBusy={setBusy} />
+    </Panel>
   )
 }
 
