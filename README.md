@@ -1,0 +1,164 @@
+# LeadDesk
+
+LeadDesk brings website enquiries into a private inbox. A sales rep can review earlier messages, record a call and qualify a lead without retyping customer details.
+
+[Local app](http://localhost:5173) · [Dashboard](http://localhost:5173/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+
+## Run locally
+
+Use Node.js 24 and npm. The first run needs internet access to download MongoDB.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local app and choose **Send an enquiry**. For the dashboard, use the email and password generated in `.local/dev.env`. That file and the database in `.local/mongodb` stay on your machine. Stop both servers and MongoDB with Ctrl+C.
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Vitest and Supertest run against an isolated temporary MongoDB replica set. |
+| `npm run benchmark` | Runs the isolated [k6 workloads](BENCHMARKS.md). Install k6 first. |
+| `npm run typecheck` | TypeScript checks the client, server, scripts and tests. |
+| `npm run build` | Type-checks the project and builds the client and server into `dist/`. |
+| `npm start` | Runs the built service with production settings. Use HTTPS for the dashboard cookie. |
+
+## Try the workflow
+
+1. Submit a fictional enquiry with a 10-digit Indian mobile number starting with 6–9. The form supplies +91. Try an invalid number to see inline validation.
+2. Send another message with the same email or phone. Open **Dashboard** and search for that lead. You should see one row. Open **Activity → Previous enquiry** to compare the earlier message and budget.
+3. Add a private note. Change **Status** to **Contacted**, then **Qualified**. Check the timestamps and the webhook result. With no local destination, the event stays queued.
+4. Open **Daily summary → Today**. Select a status or budget with a nonzero count to open its leads. **Export CSV** downloads all matching pages. Earlier messages and private notes stay in the dashboard.
+5. Choose **Operations** to see database and worker status, webhook totals, scheduled retries and the last successful report request.
+
+![LeadDesk inbox with fictional enquiries](client/public/inbox.webp)
+
+The landing and sign-in pages use a locally cropped [mountain photograph](https://images.unsplash.com/photo-1465056836041-7f43ac27dcb5).
+
+## How it works
+
+I kept the API, dashboard and webhook worker in a single deployable Node service. React and Vite power the interface. The form and Express API share a [Zod schema](shared/leads.ts). Express serves the built client in production. Mongoose opens the MongoDB connection and the [store](server/store.ts) uses its native client for transactions and queries.
+
+- **Intake.** `POST /api/enquiries` validates all six fields independently on the server. A filled honeypot gets a normal success response and saves nothing. The database counts five attempts per IP in a rolling hour, including invalid form data and duplicates. Further attempts get HTTP 429 and a retry time.
+- **Duplicates.** I trim and lowercase email, trim phone numbers and match either identifier. A transaction locks both contact keys in a consistent order. A repeat within 24 hours of the last submission updates the lead and preserves the previous message and budget. Status changes and notes leave the window alone. At exactly 24 hours I create a new lead. If email and phone point to different active leads, the API returns 409 and changes neither.
+- **Access.** `POST /api/login` uses [Passport Local](server/auth.ts) with one configured admin. Sessions live in MongoDB for up to eight hours. `POST /api/admin/logout` destroys the session. Changing either credential or the signing secret invalidates older cookies.
+- **Inbox.** `GET /api/admin/leads` and `/api/admin/leads.csv` share search, budget, status and IST date filters. The [inbox](server/inbox.ts) shows newest first, 12 per page. A full Indian mobile number searches the indexed phone field. Shorter fragments match name, email or phone. The server streams CSV, escapes quotes and guards against spreadsheet formulas. The browser currently buffers the download.
+- **Activity.** `PATCH /api/admin/leads/:id` records each real status transition and queues the qualification event in one transaction. The same lead path supports `GET /activity`, `POST /notes` and `GET /delivery`. The [worker](server/delivery.ts) sends JSON with a stable event ID and retries failures. The receiver should deduplicate by that ID.
+- **Reporting.** `GET /api/admin/overview` shows yesterday or today. `GET /api/cron/daily` requires the `X-Cron-Secret` header and always reports yesterday. Both count leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts. The cron endpoint returns JSON when called.
+- **Operations.** The protected [operations API](server/operations.ts) reads delivery state from MongoDB and checks the local worker. The server logs delivery attempts, generated reports, errors and requests taking at least 300 ms as JSON. The request ID links an HTTP response to a log entry. Request bodies, cookies and search terms stay out of these logs.
+
+## Configuration and hosting
+
+Local defaults require no setup. For overrides, copy [.env.example](.env.example) to `.env` and restart. Keep credentials private.
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Production connection string with database name. Use an Atlas cluster or replica set with transactions. Leave blank locally for the managed development database. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Single dashboard account. Use a dedicated password for review. |
+| `SESSION_SECRET` | Stable signing secret generated from at least 32 random bytes. |
+| `CRON_SECRET` | Independent random secret for the daily report caller. |
+| `WEBHOOK_URL` | Trusted HTTPS destination for qualified lead details. Required in production. Local development also accepts a localhost HTTP receiver. Enabling delivery processes existing queued events. |
+| `PORT`, `NODE_ENV`, `RENDER` | API port defaults to 3000. The launcher sets development mode. Render supplies the port and platform flag. |
+
+For Render, connect the repository as a Blueprint using [render.yaml](render.yaml). Allow the service to reach Atlas, enter the database URI, reviewer credentials and webhook destination, and let Render generate the two secrets. Verify `/api/ready`, sign-in over HTTPS, distinct client IP limits and a synthetic qualification before sharing access. Send the reviewer credentials privately.
+
+Configure an UptimeRobot HTTP monitor for `/api/ready` every five minutes with an alert contact. This is a readiness check. [Render Free services can sleep](https://render.com/docs/free), which can delay queued deliveries. Use an always-on instance when retry timing matters.
+
+## Part 3 — Login review
+
+The sample route assumes a users collection. I kept this exercise separate from LeadDesk's single environment-backed account.
+
+| Problem in the supplied handler | Fix |
+| --- | --- |
+| Missing bodies or invalid field types can fail before authentication. | Require bounded JSON and validate both fields. |
+| Passing objects directly into a MongoDB filter allows query operators. | Accept only scalar strings and query by normalized email. |
+| Untrimmed and inconsistently cased emails can miss valid records. | Use the same canonical email and unique index at registration and sign-in. |
+| Direct password equality implies recoverable credentials and sends the password into the database query. | Store a unique salt and slow password hash per account, then verify in the application. |
+| Returning the entire database document can expose credentials and internal fields. | Return only the success flag. |
+| A raw user ID has no proof of authenticity if trusted as a credential. | Issue a fresh, signed, opaque session ID on successful login. |
+| The cookie lacks explicit HttpOnly, Secure and SameSite protections. | Set all three and restrict its scope to the HTTPS host. |
+| The handler shows no session expiry or revocation. | Enforce expiry server-side and destroy sessions on logout. |
+| Echoing the email reflects personal input and the error assumes the password was wrong. | Give the same generic failure for an unknown email and an incorrect password. |
+| A failed login returns HTTP 200. | Return 401 for invalid credentials. |
+| No attempt limit is visible. | Apply a shared login quota before password verification. |
+| No login CSRF protection is visible. | Require same-origin JSON and reject foreign origins. |
+| Database failures have no defined response in this snippet. | Handle errors centrally and keep request bodies and credentials out of logs. |
+
+### Corrected route
+
+This example uses Express 5. I assume HTTPS behind a correctly configured proxy, an exact trusted browser origin, a shared rate limiter, a persistent session store with expiry, and a validated signing secret. Each user has a random 16-byte salt and a 64-byte scrypt digest, both stored as hex strings. Existing plaintext passwords need migration or reset. Protected routes must check the session and its deadline. Logout destroys it.
+
+```js
+import express from 'express'
+import session from 'express-session'
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import { z } from 'zod'
+
+const derive = promisify(scrypt)
+const schema = z.object({
+  email: z.string().trim().max(254).email().toLowerCase(),
+  password: z.string().min(1).max(1024)
+}).strict()
+const fallback = { salt: randomBytes(16).toString('hex'), hash: randomBytes(64).toString('hex') }
+const lifetime = 8 * 60 * 60 * 1000
+
+export function installLogin(app, { users, store, secret, origin, limit }) {
+  app.use(session({
+    name: '__Host-session', store, secret, resave: false, saveUninitialized: false,
+    cookie: { path: '/', secure: true, httpOnly: true, sameSite: 'strict', maxAge: lifetime }
+  }))
+  app.post('/api/login', limit, express.json({ limit: '8kb' }), async (req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    if (!req.secure || req.get('origin') !== origin || !req.is('application/json'))
+      return res.sendStatus(403)
+    const input = schema.safeParse(req.body)
+    if (!input.success) return res.status(400).json({ error: 'Invalid login details' })
+
+    const { email, password } = input.data
+    const user = await users.findOne({ email }, { projection: { salt: 1, hash: 1 } })
+    const { salt, hash } = user ?? fallback
+    const actual = await derive(password, Buffer.from(salt, 'hex'), 64, {
+      N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024
+    })
+    const expected = Buffer.from(hash, 'hex')
+    if (expected.length !== actual.length || !timingSafeEqual(actual, expected) || !user)
+      return res.status(401).json({ error: 'Incorrect email or password' })
+
+    req.session.regenerate(err => {
+      if (err) return next(err)
+      req.session.userId = String(user._id)
+      req.session.expiresAt = Date.now() + lifetime
+      req.session.save(error => error ? next(error) : res.json({ ok: true }))
+    })
+  })
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err)
+    if (err.type === 'entity.parse.failed') return res.sendStatus(400)
+    if (err.type === 'entity.too.large') return res.sendStatus(413)
+    res.status(503).json({ error: 'Sign-in unavailable' })
+  })
+}
+```
+
+I used the [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [password storage recommendations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [Express session API](https://expressjs.com/en/resources/middleware/session/) for this review.
+
+## Part 4 — What breaks first at 50,000 leads a day and 20 staff?
+
+At 50,000 leads a day, intake averages 0.58 per second. The more immediate problem is searching 1.5 million records after a month. In my [local k6 run](BENCHMARKS.md) with one million leads, 20 concurrent inbox readers saw a p95 of 1,495 ms. Each request recomputed the same status counts.
+
+I added compound indexes and shared count queries already in progress. That brought inbox p95 to 47 ms. A complete mobile number now uses the phone index and took 4 ms at p95. A partial email search still took 1,170 ms. That is the first query I’d fix with a substring search index. I’d also replace deep offsets with a creation time and ID cursor.
+
+Twenty staff need individual accounts and protection against stale edits. I’d record who changed each lead, reject conflicting updates and monitor webhook queue age. Before sizing production, I’d replay mixed traffic bursts against the hosted database with a slow webhook receiver.
+
+## With two more days
+
+I’d spend the first day on staff accounts, note attribution and concurrent edits. On the second day I’d test the substring index with real search patterns, benchmark larger exports and add a way to retry failed deliveries after checking the receiving tool.
+
+## X1 — SOP-07
+
+My 18:30 team update
+
+```text
+Done: Built the enquiry form and admin inbox, added qualification webhooks and daily reports, verified 47 automated tests | Blocked: none | Next: Deploy LeadDesk to Render | Hours: 1.5
+```
