@@ -1,3 +1,5 @@
+import { log } from './log.js'
+import type { WorkerState } from '../shared/health.js'
 import type { Store } from './store.js'
 
 const retryDelays = [60, 300, 1800]
@@ -29,7 +31,7 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
   }
   const delay = retryDelays[event.attempts]
   const state = success ? 'sent' : delay ? 'pending' : 'failed'
-  await store.events.updateOne(
+  const saved = await store.events.updateOne(
     { _id: event._id, nextAttempt: lease, state: 'pending' },
     {
       $inc: { attempts: 1 },
@@ -37,26 +39,45 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
       $set: { state, outcome, lastAttempt: now, nextAttempt: new Date(+now + (delay ?? 0) * 1000) },
     },
   )
-  if (!success) console.warn('Webhook delivery', event._id, state, outcome)
+  log('webhook.attempt', {
+    eventId: event._id,
+    attempt: event.attempts + 1,
+    state: saved.matchedCount ? state : 'lease-expired',
+    outcome,
+  })
   return true
 }
 
 export function startWorker(store: Store, url: string) {
   let stopped = false
   let timer: NodeJS.Timeout
+  let lastPoll = 0
+  let unhealthy = false
+  const started = Date.now()
   async function tick() {
     try {
-      while (!stopped && (await deliver(store, url, new Date()))) {
-        /* drain due events */
+      while (!stopped) {
+        const delivered = await deliver(store, url, new Date())
+        lastPoll = Date.now()
+        unhealthy = false
+        if (!delivered) break
       }
     } catch {
-      console.error('Could not process webhook queue')
+      unhealthy = true
+      log('webhook.poll_failed')
     }
     if (!stopped) timer = setTimeout(tick, 3000)
   }
   void tick()
-  return () => {
-    stopped = true
-    clearTimeout(timer)
+  return {
+    state(): WorkerState {
+      if (stopped) return 'stopped'
+      if (unhealthy || Date.now() - (lastPoll || started) > 15000) return 'delayed'
+      return lastPoll ? 'running' : 'starting'
+    },
+    stop() {
+      stopped = true
+      clearTimeout(timer)
+    },
   }
 }

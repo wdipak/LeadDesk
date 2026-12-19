@@ -1,29 +1,22 @@
 import { registerAuthentication, type AuthSettings } from './auth.js'
 import { registerInbox } from './inbox.js'
-import { timingSafeEqual } from 'node:crypto'
+import { log, requestLog } from './log.js'
+import { registerDailyReport, registerOperations, type OperationsSettings } from './operations.js'
+import type { DatabaseStatus } from '../shared/health.js'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
-import { enquiry, note, statuses, type Overview } from '../shared/leads.js'
-import { hash, hour } from './store.js'
+import { enquiry, note, statuses } from '../shared/leads.js'
+import { hour } from './store.js'
 
-export interface Settings extends AuthSettings {
-  cronSecret: string
-  webhookEnabled: boolean
+export interface Settings extends AuthSettings, OperationsSettings {
   clock?: () => Date
 }
 
-function matches(input: unknown, secret: string) {
-  return (
-    !!secret &&
-    typeof input === 'string' &&
-    timingSafeEqual(Buffer.from(hash(input)), Buffer.from(hash(secret)))
-  )
-}
-
-export function routes(settings: Settings) {
-  const { store, cronSecret, webhookEnabled, clock = () => new Date() } = settings
+export function routes(settings: Settings, databaseStatus: () => DatabaseStatus) {
+  const { store, clock = () => new Date() } = settings
   const router = express.Router()
   const body = express.json({ limit: '24kb' })
+  router.use(requestLog)
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')
     if (
@@ -65,22 +58,9 @@ export function routes(settings: Settings) {
     res.json({ ok: true })
   })
 
-  router.get('/cron/daily', async (req, res) => {
-    if (!matches(req.get('x-cron-secret'), cronSecret)) return res.status(401).json({ error: 'Unauthorized' })
-    res.json(await store.summary(clock()))
-  })
-
+  registerDailyReport(router, settings, clock)
   registerAuthentication(router, settings, clock, limit('login', 10, hour / 4), body)
-  router.get('/admin/overview', async (req, res) => {
-    const period = z.enum(['yesterday', 'today']).default('yesterday').safeParse(req.query.period)
-    if (!period.success) return res.status(400).json({ error: 'Invalid report period.' })
-    const [report, pending, failed] = await Promise.all([
-      store.summary(clock(), period.data),
-      store.events.countDocuments({ state: 'pending' }),
-      store.events.countDocuments({ state: 'failed' }),
-    ])
-    res.json({ report, webhook: { enabled: webhookEnabled, pending, failed } } satisfies Overview)
-  })
+  registerOperations(router, settings, clock, databaseStatus)
   registerInbox(router, store)
   router.get('/admin/leads/:id/activity', async (req, res) => {
     const entries = await store.activity
@@ -114,13 +94,13 @@ export function routes(settings: Settings) {
         projection: { payload: 0 },
       },
     )
-    res.json({ delivery, enabled: webhookEnabled })
+    res.json({ delivery, enabled: settings.webhookEnabled })
   })
   const fail: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) return next(err)
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' })
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request too large.' })
-    console.error('API error', err.name, err.code)
+    log('api.error', { id: res.get('X-Request-Id'), name: err.name, code: err.code })
     res.status(503).json({ error: 'Service temporarily unavailable. Please try again.' })
   }
   router.use(fail)

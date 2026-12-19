@@ -40,11 +40,13 @@ export class Store {
   leads
   events
   activity
+  reports
   private limits
   private locks
   constructor(private db: Db) {
     this.leads = db.collection<RecordLead>('leads')
     this.activity = db.collection<ActivityRecord>('activity')
+    this.reports = db.collection<{ _id: string; date: string; at: Date }>('reports')
     this.events = db.collection<Event>('deliveries')
     this.limits = db.collection<Expiring & { hits: Date[] }>('limits')
     this.locks = db.collection<Expiring>('contactLocks')

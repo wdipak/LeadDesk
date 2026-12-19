@@ -39,7 +39,7 @@ export function Landing({ children }: { children: ReactNode }) {
           </button>
         </div>
         <picture className="product-shot">
-          <source media="(max-width: 620px)" srcSet="/inbox-mobile.webp" width="1308" height="3045" />
+          <source media="(max-width: 620px)" srcSet="/inbox-mobile.webp" width="1308" height="3039" />
           <img
             src="/inbox.webp"
             width="2346"

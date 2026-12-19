@@ -31,6 +31,7 @@ import {
 } from '../../shared/leads'
 import { api, ApiError, problem } from './api'
 import { SummaryButton, reportDate } from './SummaryButton'
+import { OperationsButton } from './OperationsButton'
 import './admin.css'
 
 const date = (iso: string, long = false) =>
@@ -294,9 +295,10 @@ function Dashboard({ fail, logout }: { fail: Fail; logout: () => void }) {
               setRefresh((r) => r + 1)
             }}
           />
-          <button onClick={signOut} className="quiet">
+          <OperationsButton fail={fail} />
+          <button onClick={signOut} className="quiet" aria-label="Sign out" title="Sign out">
             <LogOut />
-            Sign out
+            <span>Sign out</span>
           </button>
         </div>
       </div>

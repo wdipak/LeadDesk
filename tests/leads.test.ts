@@ -451,3 +451,58 @@ it('uses the same phone, text and status criteria for the page, counts and CSV',
   const none = await agent.get('/api/admin/leads').query({ q: '[.*]' }).expect(200)
   expect(none.body).toMatchObject({ total: 0, leads: [] })
 })
+
+it('shows live operations to staff and distinguishes a requested report from a dashboard view', async () => {
+  await request(app).get('/api/admin/operations').expect(401)
+  const agent = await login()
+  await agent.get('/api/admin/overview').expect(200)
+  const check = () => agent.get('/api/admin/operations').expect(200)
+  const initial = await check()
+  expect(initial.body).toMatchObject({
+    database: 'connected',
+    lastReport: null,
+    worker: 'stopped',
+    deliveries: { sent: 0, failed: 0, pending: 0, retrying: 0, nextRetry: null },
+  })
+  await post().expect(200)
+  const lead = (await store.leads.findOne())!
+  await store.change(lead._id, 'qualified', clock())
+  await deliver(store, 'https://example.test', clock(), async () => new Response(null, { status: 503 }))
+  const pending = await check()
+  expect(pending.body.deliveries).toMatchObject({
+    pending: 1,
+    retrying: 1,
+    nextRetry: new Date(now + 60000).toISOString(),
+  })
+  for (const value of [
+    lead._id,
+    contact.name,
+    contact.email,
+    contact.message,
+    adminPassword,
+    cronSecret,
+    sessionSecret,
+  ])
+    expect(pending.text).not.toContain(value)
+  now += 60000
+  await deliver(store, 'https://example.test', clock(), async () => new Response())
+  await request(app).get('/api/cron/daily').set('X-Cron-Secret', cronSecret).expect(200)
+  expect((await check()).body).toMatchObject({
+    lastReport: { date: '2026-12-18', at: clock().toISOString() },
+    deliveries: { sent: 1, failed: 0, pending: 0, retrying: 0, nextRetry: null },
+  })
+})
+
+it('logs slow or rejected requests without query text or cookies', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    const agent = await login()
+    const res = await agent.get('/api/admin/leads').query({ q: contact.email, page: 'no' }).expect(400)
+    const line = log.mock.calls.find(([line]) => String(line).includes(res.headers['x-request-id']!))?.[0]
+    expect(JSON.parse(line)).toMatchObject({ event: 'http.request', status: 400, method: 'GET' })
+    expect(line).not.toContain(contact.email)
+    expect(line).not.toContain('ld_session')
+  } finally {
+    log.mockRestore()
+  }
+})

@@ -785,3 +785,116 @@ dialog::backdrop {
     font-size: 13px;
   }
 }
+
+.admin-actions {
+  gap: 12px;
+}
+.admin-actions > .quiet {
+  margin-left: 8px;
+}
+.operations h2 span,
+.totals dd {
+  color: var(--accent);
+}
+.operations .attention {
+  color: #a21e55;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 20px 0;
+  margin: 23px 0 12px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.totals div {
+  text-align: center;
+}
+.totals div + div {
+  border-left: 1px solid #d6dfef;
+}
+.totals dt,
+.operations .run,
+.operations .checked {
+  font-size: 13px;
+  color: var(--muted);
+}
+.totals dd {
+  font-size: clamp(20px, 5vw, 28px);
+  font-weight: 660;
+  letter-spacing: -0.04em;
+}
+.totals div:not(:first-child) dd:not(.attention) {
+  color: var(--ink);
+}
+.services div,
+.services dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.services div {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  font-size: 14px;
+}
+.services svg {
+  color: var(--muted);
+}
+.services dd {
+  font-weight: 620;
+  text-align: right;
+}
+.services dd::first-letter {
+  text-transform: uppercase;
+}
+.operations .delivery p {
+  margin-top: 5px;
+}
+.operations .checked,
+.operations .run {
+  margin-top: 18px;
+}
+@media (max-width: 800px) {
+  .dash-title {
+    flex-wrap: wrap;
+  }
+  .admin-actions {
+    min-width: min(100%, 390px);
+    flex: 1;
+    gap: 8px;
+  }
+  .admin-actions > .quiet {
+    margin-left: auto;
+  }
+  .admin-actions .outline {
+    font-size: 13px;
+    padding: 9px;
+    gap: 6px;
+  }
+}
+@media (max-width: 435px) {
+  .admin-actions > .quiet span {
+    display: none;
+  }
+  .admin-actions > .quiet {
+    min-width: 32px;
+    min-height: 38px;
+  }
+  .services div {
+    font-size: 13px;
+  }
+  .totals dd {
+    font-size: 19px;
+  }
+}
+@media (max-width: 365px) {
+  .admin-actions .outline svg {
+    display: none;
+  }
+}
+.operations .checked button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

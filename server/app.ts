@@ -36,7 +36,7 @@ export function createApp({ databaseStatus, clientDir, settings, render }: AppOp
       .json({ database })
   })
 
-  if (settings) app.use('/api', routes(settings))
+  if (settings) app.use('/api', routes(settings, databaseStatus))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Route not found' })

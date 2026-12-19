@@ -31,7 +31,7 @@ if (!topology.setName && topology.msg !== 'isdbgrid') {
 }
 const store = new Store(db)
 await store.init()
-const stopWorker = webhookUrl ? startWorker(store, webhookUrl) : undefined
+const worker = webhookUrl ? startWorker(store, webhookUrl) : undefined
 const app = createApp({
   render,
   settings: {
@@ -42,6 +42,7 @@ const app = createApp({
     adminPassword,
     cronSecret,
     webhookEnabled: !!webhookUrl,
+    workerState: worker?.state,
   },
   databaseStatus: () => (mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'),
   clientDir: dev ? undefined : fileURLToPath(new URL('../client/', import.meta.url)),
@@ -52,7 +53,7 @@ const server = app.listen(port, dev ? '127.0.0.1' : '0.0.0.0', () => {
 })
 
 function shutdown() {
-  stopWorker?.()
+  worker?.stop()
   server.close(async () => {
     await mongoose.disconnect()
   })
