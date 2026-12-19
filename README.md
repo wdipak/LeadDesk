@@ -2,7 +2,7 @@
 
 LeadDesk brings website enquiries into a private inbox. A sales rep can review earlier messages, record a call and qualify a lead without retyping customer details.
 
-[Local app](http://localhost:5173) · [Dashboard](http://localhost:5173/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+[Live app](https://leaddesk-swdz.onrender.com) · [Dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
 
 ## Run locally
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local app and choose **Send an enquiry**. For the dashboard, use the email and password generated in `.local/dev.env`. That file and the database in `.local/mongodb` stay on your machine. Stop both servers and MongoDB with Ctrl+C.
+Open the [local app](http://localhost:5173) and choose **Send an enquiry**. For the dashboard, use the email and password generated in `.local/dev.env`. That file and the database in `.local/mongodb` stay on your machine. Stop both servers and MongoDB with Ctrl+C.
 
 | Command | What it checks |
 | --- | --- |
@@ -63,7 +63,7 @@ Local defaults require no setup. For overrides, copy [.env.example](.env.example
 
 For Render, connect the repository as a Blueprint using [render.yaml](render.yaml). Allow the service to reach Atlas, enter a database URI with a database name, reviewer credentials and cron secret, and let Render generate the session and webhook secrets. Verify `/api/ready`, sign-in over HTTPS, distinct client IP limits and a synthetic qualification before sharing access. Send the reviewer credentials privately.
 
-Configure an UptimeRobot HTTP monitor for `/api/ready` every five minutes with an alert contact. This is a readiness check. [Render Free services can sleep](https://render.com/docs/free), which can delay queued deliveries. Use an always-on instance when retry timing matters.
+UptimeRobot checks the [hosted readiness endpoint](https://leaddesk-swdz.onrender.com/api/ready) every five minutes and sends email and mobile alerts. This is a readiness check. [Render Free services can sleep](https://render.com/docs/free), which can delay queued deliveries. Use an always-on instance when retry timing matters.
 
 ## Part 3 — Login review
 
