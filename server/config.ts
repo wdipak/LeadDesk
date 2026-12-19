@@ -11,7 +11,20 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const sessionSecret = env.SESSION_SECRET
   const adminPassword = env.ADMIN_PASSWORD
   const cronSecret = env.CRON_SECRET
-  const webhookUrl = env.WEBHOOK_URL?.trim()
+  let webhookUrl = env.WEBHOOK_URL?.trim()
+  let receiverSecret: string | undefined
+  if (render && webhookUrl === '/api/webhooks/qualified') {
+    if (!env.RENDER_EXTERNAL_URL || !URL.canParse(env.RENDER_EXTERNAL_URL))
+      throw new Error('The built-in receiver requires a Render service URL.')
+    receiverSecret = env.WEBHOOK_SECRET
+    if (
+      !receiverSecret ||
+      receiverSecret.trim().length < 32 ||
+      [adminPassword, sessionSecret, cronSecret].includes(receiverSecret)
+    )
+      throw new Error('The built-in receiver requires a separate WEBHOOK_SECRET of at least 32 characters.')
+    webhookUrl = new URL(webhookUrl, env.RENDER_EXTERNAL_URL).href
+  }
   if (!mongoUri || !/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
     throw new Error('Set MONGODB_URI to a MongoDB replica set connection string.')
   }
@@ -42,5 +55,6 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     adminPassword,
     cronSecret,
     webhookUrl,
+    receiverSecret,
   }
 }

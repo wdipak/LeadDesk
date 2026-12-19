@@ -16,6 +16,7 @@ const {
   adminPassword,
   cronSecret,
   webhookUrl,
+  receiverSecret,
 } = readConfig(process.env)
 try {
   await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 })
@@ -31,7 +32,7 @@ if (!topology.setName && topology.msg !== 'isdbgrid') {
 }
 const store = new Store(db)
 await store.init()
-const worker = webhookUrl ? startWorker(store, webhookUrl) : undefined
+let worker: ReturnType<typeof startWorker> | undefined
 const app = createApp({
   render,
   settings: {
@@ -42,13 +43,15 @@ const app = createApp({
     adminPassword,
     cronSecret,
     webhookEnabled: !!webhookUrl,
-    workerState: worker?.state,
+    receiverSecret,
+    workerState: () => worker?.state() ?? 'starting',
   },
   databaseStatus: () => (mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'),
   clientDir: dev ? undefined : fileURLToPath(new URL('../client/', import.meta.url)),
 })
 
 const server = app.listen(port, dev ? '127.0.0.1' : '0.0.0.0', () => {
+  if (webhookUrl) worker = startWorker(store, webhookUrl, receiverSecret)
   console.log('LeadDesk listening on port', port)
 })
 

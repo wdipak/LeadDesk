@@ -57,10 +57,11 @@ Local defaults require no setup. For overrides, copy [.env.example](.env.example
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Single dashboard account. Use a dedicated password for review. |
 | `SESSION_SECRET` | Stable signing secret generated from at least 32 random bytes. |
 | `CRON_SECRET` | Independent random secret for the daily report caller. |
-| `WEBHOOK_URL` | Trusted HTTPS destination for qualified lead details. Required in production. Local development also accepts a localhost HTTP receiver. Enabling delivery processes existing queued events. |
+| `WEBHOOK_URL` | The Render Blueprint resolves `/api/webhooks/qualified` against `RENDER_EXTERNAL_URL`. To use an external receiver, set a trusted absolute HTTPS URL instead. Local development also accepts localhost HTTP. Enabling delivery processes queued events. |
+| `WEBHOOK_SECRET` | Render generates a separate bearer credential for the built-in receiver. This credential stays off external webhook requests. |
 | `PORT`, `NODE_ENV`, `RENDER` | API port defaults to 3000. The launcher sets development mode. Render supplies the port and platform flag. |
 
-For Render, connect the repository as a Blueprint using [render.yaml](render.yaml). Allow the service to reach Atlas, enter the database URI, reviewer credentials and webhook destination, and let Render generate the two secrets. Verify `/api/ready`, sign-in over HTTPS, distinct client IP limits and a synthetic qualification before sharing access. Send the reviewer credentials privately.
+For Render, connect the repository as a Blueprint using [render.yaml](render.yaml). Allow the service to reach Atlas, enter a database URI with a database name, reviewer credentials and cron secret, and let Render generate the session and webhook secrets. Verify `/api/ready`, sign-in over HTTPS, distinct client IP limits and a synthetic qualification before sharing access. Send the reviewer credentials privately.
 
 Configure an UptimeRobot HTTP monitor for `/api/ready` every five minutes with an alert contact. This is a readiness check. [Render Free services can sleep](https://render.com/docs/free), which can delay queued deliveries. Use an always-on instance when retry timing matters.
 

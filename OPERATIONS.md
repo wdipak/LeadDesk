@@ -16,7 +16,7 @@ Open **Dashboard** and refresh the inbox. A repeat email or phone number within 
 
 ## When you mark a lead Qualified
 
-LeadDesk automatically sends the lead details to the connected tool. Open the lead and check **Qualification webhook**.
+The default Render setup sends a request to LeadDesk’s own receiver and records the first receipt. Delivered confirms that round trip. No external CRM is connected unless the operator changes the destination. Open the lead and check **Qualification webhook**.
 
 | What you see | What to do |
 | --- | --- |

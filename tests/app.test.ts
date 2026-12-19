@@ -58,3 +58,25 @@ describe('startup configuration', () => {
     expect(readConfig(complete).secure).toBe(true)
   })
 })
+
+it('only sends receiver credentials to the built-in Render destination', () => {
+  const env = {
+    RENDER: 'true',
+    RENDER_EXTERNAL_URL: 'https://sample.onrender.com',
+    WEBHOOK_URL: '/api/webhooks/qualified',
+    MONGODB_URI: 'mongodb://localhost/leaddesk',
+    SESSION_SECRET: 's'.repeat(40),
+    ADMIN_EMAIL: 'admin@example.test',
+    ADMIN_PASSWORD: 'test-password',
+    CRON_SECRET: 'test-cron',
+  }
+  expect(() => readConfig(env)).toThrow('WEBHOOK_SECRET')
+  const settings = { ...env, WEBHOOK_SECRET: 'r'.repeat(40) }
+  expect(readConfig(settings)).toMatchObject({
+    receiverSecret: settings.WEBHOOK_SECRET,
+    webhookUrl: 'https://sample.onrender.com/api/webhooks/qualified',
+  })
+  expect(
+    readConfig({ ...settings, WEBHOOK_URL: 'https://example.test/other' }).receiverSecret,
+  ).toBeUndefined()
+})

@@ -6,10 +6,12 @@ import type { DatabaseStatus } from '../shared/health.js'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { enquiry, note, statuses } from '../shared/leads.js'
-import { hour } from './store.js'
+import { timingSafeEqual } from 'node:crypto'
+import { hash, hour } from './store.js'
 
 export interface Settings extends AuthSettings, OperationsSettings {
   clock?: () => Date
+  receiverSecret?: string
 }
 
 export function routes(settings: Settings, databaseStatus: () => DatabaseStatus) {
@@ -58,6 +60,27 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus)
     res.json({ ok: true })
   })
 
+  const secret = settings.receiverSecret
+  if (secret) {
+    const expected = Buffer.from(hash('Bearer ' + secret))
+    const event = z.object({
+      id: z.uuid(),
+      type: z.literal('lead.qualified'),
+      lead: z.object({ _id: z.uuid() }),
+    })
+    router.post('/webhooks/qualified', body, async (req, res) => {
+      if (!timingSafeEqual(Buffer.from(hash(req.get('authorization') ?? '')), expected))
+        return res.sendStatus(401)
+      const parsed = event.safeParse(req.body)
+      if (!parsed.success || req.get('idempotency-key') !== parsed.data.id) return res.sendStatus(400)
+      // Persist the first receipt even if the sender retries after a lost response.
+      const receipt = await store.events.updateOne(
+        { _id: parsed.data.id, leadId: parsed.data.lead._id },
+        { $min: { receivedAt: clock() } },
+      )
+      res.sendStatus(receipt.matchedCount ? 204 : 404)
+    })
+  }
   registerDailyReport(router, settings, clock)
   registerAuthentication(router, settings, clock, limit('login', 10, hour / 4), body)
   registerOperations(router, settings, clock, databaseStatus)

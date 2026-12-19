@@ -4,7 +4,7 @@ import type { Store } from './store.js'
 
 const retryDelays = [60, 300, 1800]
 
-export async function deliver(store: Store, url: string, now: Date, send = fetch) {
+export async function deliver(store: Store, url: string, now: Date, send = fetch, receiverSecret?: string) {
   // A crashed worker leaves a 30-second lease. The next worker reuses the same event ID.
   const lease = new Date(+now + 30000)
   const event = await store.events.findOneAndUpdate(
@@ -18,7 +18,11 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
   try {
     const response = await send(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': event._id },
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': event._id,
+        ...(receiverSecret ? { Authorization: 'Bearer ' + receiverSecret } : {}),
+      },
       body: JSON.stringify(event.payload),
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
@@ -48,7 +52,7 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
   return true
 }
 
-export function startWorker(store: Store, url: string) {
+export function startWorker(store: Store, url: string, receiverSecret?: string) {
   let stopped = false
   let timer: NodeJS.Timeout
   let lastPoll = 0
@@ -57,7 +61,7 @@ export function startWorker(store: Store, url: string) {
   async function tick() {
     try {
       while (!stopped) {
-        const delivered = await deliver(store, url, new Date())
+        const delivered = await deliver(store, url, new Date(), fetch, receiverSecret)
         lastPoll = Date.now()
         unhealthy = false
         if (!delivered) break

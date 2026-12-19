@@ -55,7 +55,14 @@ beforeEach(async () => {
   app = instance()
 })
 
-function instance(overrides: { adminPassword?: string; sessionSecret?: string; secure?: boolean } = {}) {
+function instance(
+  overrides: {
+    adminPassword?: string
+    sessionSecret?: string
+    secure?: boolean
+    receiverSecret?: string
+  } = {},
+) {
   return createApp({
     databaseStatus: () => 'connected',
     render: overrides.secure,
@@ -505,4 +512,28 @@ it('logs slow or rejected requests without query text or cookies', async () => {
   } finally {
     log.mockRestore()
   }
+})
+
+it('authenticates qualification receipts and keeps the first timestamp on retry', async () => {
+  const receiverSecret = randomUUID()
+  const server = instance({ receiverSecret })
+  await post().expect(200)
+  const lead = (await store.leads.findOne())!
+  await store.change(lead._id, 'qualified', clock())
+  const event = (await store.events.findOne())!
+  const path = '/api/webhooks/qualified'
+  const send = (id: string) =>
+    request(server)
+      .post(path)
+      .set('Authorization', 'Bearer ' + receiverSecret)
+      .set('Idempotency-Key', id)
+      .send(event.payload)
+  await request(app).post(path).send(event.payload).expect(404)
+  await request(server).post(path).send(event.payload).expect(401)
+  await send(randomUUID()).expect(400)
+  const received = clock()
+  await send(event._id).expect(204)
+  now += 60000
+  await send(event._id).expect(204)
+  expect((await store.events.findOne())!.receivedAt).toEqual(received)
 })

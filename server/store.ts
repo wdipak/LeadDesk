@@ -31,6 +31,7 @@ interface Expiring {
 interface Event extends Omit<Dated<Delivery>, 'attemptsLog'> {
   _id: string
   leadId: string
+  receivedAt?: Date
   createdAt: Date
   payload: { id: string; type: string; at: Date; lead: Omit<RecordLead, 'history'> }
   attemptsLog: { at: Date; outcome: string }[]
