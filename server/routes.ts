@@ -22,6 +22,20 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')
     const origin = req.get('origin')
+    // The public site can submit an enquiry without using an admin cookie.
+    if (req.path === '/enquiries' && origin === 'https://lekha-7qd.pages.dev') {
+      res.vary('Origin')
+      if (req.method === 'OPTIONS' && req.get('Access-Control-Request-Method') === 'POST') {
+        res.set('Access-Control-Allow-Origin', origin)
+        res.set('Access-Control-Allow-Methods', 'POST')
+        res.set('Access-Control-Allow-Headers', 'Content-Type')
+        return res.sendStatus(204)
+      }
+      if (req.method === 'POST' && req.is('application/json')) {
+        res.set('Access-Control-Allow-Origin', origin)
+        return next()
+      }
+    }
     if (
       !['GET', 'HEAD'].includes(req.method) &&
       (!req.is('application/json') ||
