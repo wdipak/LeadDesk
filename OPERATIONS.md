@@ -1,36 +1,30 @@
 # LeadDesk operations
 
-## Check the system
+Sign in to the [inbox](https://leaddesk-swdz.onrender.com/admin) and open **Operations**. It checks the database, delivery service and report history every 30 seconds while open. **Refresh** checks immediately.
 
-Sign in to the [LeadDesk inbox](https://leaddesk-swdz.onrender.com/admin) and open **Operations**. The panel refreshes every 30 seconds while open. Use **Refresh** to check immediately.
+## Find an enquiry
 
-- **Healthy** means the database and delivery worker are responding and no failed or retrying deliveries were found. Check the daily report separately.
-- **Setup needed** means delivery is off. Ask the operator to confirm the destination.
-- **Retry pending** shows the next attempt. Retries are part of the pending count.
-- **Needs attention** means a check failed or a delivery ran out of retries. Give the operator the displayed status and time.
-- If status is unavailable, try again in a minute. A missing check does not mean zero failures.
+The [Lekha form](https://lekha-7qd.pages.dev/#enquiry) sends each enquiry to LeadDesk. Select **Inbox** to clear filters, refresh the list and search by email or phone. A match within 24 hours updates the same lead. It keeps its original position in the inbox. Open **Activity → Previous enquiry** for the earlier message and budget.
 
-## When someone submits an enquiry
+## Check a qualification
 
-The [Lekha enquiry form](https://lekha-7qd.pages.dev/#enquiry) sends requests straight to the inbox. It does not email anyone or book a meeting. Refresh the list and clear any filters. Search by email or mobile number. A repeat email or phone number within 24 hours updates the existing lead. Open the lead and expand **Activity → Previous enquiry** to read the earlier message. The inbox date stays at the first submission. Private notes stay with the lead.
-
-## When you mark a lead Qualified
-
-LeadDesk automatically sends the lead details to the configured webhook destination. The hosted setup sends the event to LeadDesk’s own receiver and records its receipt. Open the lead and check **Qualification webhook**. No customer message is sent.
+Changing a lead to **Qualified** automatically sends its details to the configured destination. The hosted version records the receipt in LeadDesk itself. It sends no customer message. Open the lead and look under **Qualification webhook**.
 
 | What you see | What to do |
 | --- | --- |
-| Delivered | The other tool accepted the request. If the record is missing there, ask its owner to check processing. |
-| Queued or Retry scheduled | Leave the status alone. LeadDesk retries after 1, 5 and 30 minutes. A sleeping service catches up once it wakes. |
-| Destination not configured | Ask the operator to check the webhook address. Queued deliveries resume when enabled. |
-| Failed after all attempts | Open the attempt history. Give the operator the lead reference and attempt times privately so they can check the receiving tool before resending. |
+| Delivered | The destination accepted the delivery. If an external tool is missing the record, ask its owner to check it. |
+| Queued or Retry scheduled | Leave the status alone. After a failure, LeadDesk waits 1 minute, then 5 minutes, then 30 minutes between attempts. A sleeping service catches up when it wakes. |
+| Destination not configured or Setup needed | Ask the operator to check the delivery address. Queued deliveries resume when enabled. |
+| Failed after all attempts | Expand **View 4 attempts**. Share the delivery ID and attempt times privately with the operator so they can check the destination before resending. |
 
-Changing the status away from Qualified and back creates another delivery. Avoid doing this to fix a failure. **Daily summary** shows pending and failed deliveries across all dates.
+Changing away from **Qualified** and back sends a new delivery. Avoid doing this to retry. **Operations** counts retries as pending. If it says **Needs attention**, share the failed check and time with the operator.
 
-## Each morning
+## Check yesterday’s report
 
-Open **Daily summary → Yesterday**. It covers midnight to midnight in India. Each lead is counted once using its first enquiry date and its current status and budget. Choose a count to inspect those leads. Select **Today** to check new activity.
+Open **Daily summary → Yesterday**. It counts each lead first received between two midnights in India, using its current status and budget. Choose a nonzero count to see the leads behind it. Zero is valid.
 
-## If the dashboard stops responding
+The report runs when a reporting tool requests it. **Operations → Daily report** shows the last successful request. Opening the summary does not run the automation.
 
-On a monitoring alert, open the site and retry once after a minute. If it still fails, send the operator the time, the action you tried and any visible error. Keep passwords, customer messages and secret links out of the team channel.
+## If the site stops responding
+
+After a monitoring alert or an unavailable status, retry once after a minute. If it still fails, tell the operator the time, action and visible error. Keep customer details, passwords and secret links out of the team channel.

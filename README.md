@@ -39,8 +39,8 @@ The [React form](site/EnquiryForm.tsx) and Express API share a [Zod schema](shar
 - **Duplicates.** A transaction locks the normalized email and phone in a consistent order. A match on either within 24 hours of the last enquiry updates the lead and preserves its earlier message and budget. Status changes and notes leave that window alone. At exactly 24 hours a new lead is created. If the two identifiers match different active leads, the API returns 409 and changes neither.
 - **Access.** `POST /api/login` uses [Passport Local](server/auth.ts) and salted scrypt to verify the configured administrator. The signed, HTTP-only session cookie expires after eight hours. Sessions live in MongoDB. Signing out destroys the session. Changing the admin credentials or signing secret invalidates existing cookies.
 - **Inbox.** `GET /api/admin/leads` and `/api/admin/leads.csv` share search, budget, status and IST date filters. The [inbox](server/inbox.ts) shows newest first, 12 per page. A full Indian mobile number searches the indexed phone field. Shorter fragments match name, email or phone. The server streams CSV, escapes quotes and guards against spreadsheet formulas. The browser currently buffers the download.
-- **Activity.** `PATCH /api/admin/leads/:id` records each real status transition and queues the qualification event in one transaction. The same lead path supports `GET /activity`, `POST /notes` and `GET /delivery`. The [worker](server/delivery.ts) sends JSON with a stable event ID and retries failures. The receiver should deduplicate by that ID.
-- **Reporting.** `GET /api/admin/overview` shows yesterday or today. `GET /api/cron/daily` requires the `X-Cron-Secret` header and always reports yesterday. Both count leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts. The cron endpoint returns JSON when called.
+- **Activity.** `PATCH /api/admin/leads/:id` records each real status transition and queues the qualification event in one transaction. The same lead path supports `GET /activity`, `POST /notes` and `GET /delivery`.
+- **Reporting.** `GET /api/admin/overview` shows yesterday or today. Like the [daily endpoint](#x3--qualification-and-reporting), it counts leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts.
 - **Operations.** The protected [operations API](server/operations.ts) reads delivery state from MongoDB and checks the local worker. The server logs delivery attempts, generated reports, errors and requests taking at least 300 ms as JSON. The request ID links an HTTP response to a log entry. Request bodies, cookies and search terms stay out of these logs.
 
 ## Configuration and hosting
@@ -154,10 +154,17 @@ Twenty staff need individual accounts and protection against stale edits. I’d 
 
 I’d spend the first day adding individual staff logins and recording who changed each lead. On the second day I’d test the substring index with real search patterns, benchmark larger exports and add a way to retry failed deliveries after checking the receiving tool.
 
-## X1 — SOP-07
+## Part X — Automated operations
 
-My 18:30 team update
+### X1 — SOP-07
+
+Draft for the team channel at 18:30
 
 ```text
-Done: Built the enquiry form and admin inbox, added qualification webhooks and daily reports, verified 47 automated tests | Blocked: none | Next: Deploy LeadDesk to Render | Hours: 1.5
+Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 1.5
 ```
+
+### X3 — Qualification and reporting
+
+- A [status change](server/store.ts) into **Qualified** queues one JSON POST to `WEBHOOK_URL`. The [delivery worker](server/delivery.ts) retries after 1, 5 and 30 minutes using the same `Idempotency-Key`. The hosted destination is LeadDesk's own receipt endpoint.
+- [GET /api/cron/daily](server/operations.ts) requires `X-Cron-Secret` set to `CRON_SECRET`. It returns yesterday’s date, timezone, total and counts by status and budget. The [operations guide](OPERATIONS.md) explains how to check both workflows.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { MongoClient } from 'mongodb'
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
 import request from 'supertest'
@@ -157,11 +158,20 @@ it('admits five concurrent attempts, refuses the sixth and serializes duplicate 
   expect(results.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 200, 429])
   expect(await store.leads.countDocuments()).toBe(1)
 })
-it('isolates IP quotas', async () => {
-  for (let i = 0; i < 5; i++) expect(await store.throttle('first', clock(), hour, 5)).toBe(0)
-  expect(await store.throttle('first', clock(), hour, 5)).toBe(3600)
-  expect(await store.throttle('second', clock(), hour, 5)).toBe(0)
+it('limits independent public clients behind the hosting proxy in a rolling hour', async () => {
+  const api = request(instance({ secure: true }))
+  const submit = (ip: string) => api.post('/api/enquiries').set('X-Forwarded-For', ip).send(contact)
+  for (let i = 0; i < 5; i++) {
+    await submit('192.0.2.1').expect(200)
+    now += 60000
+  }
+  await submit('192.0.2.1').expect(429).expect('Retry-After', '3300')
+  await submit('192.0.2.2').expect(200)
+  now += 55 * 60000
+  await submit('192.0.2.1').expect(200)
+  await submit('192.0.2.1').expect(429).expect('Retry-After', '60')
 })
+
 it.each([{ phone: '8999999999', email: '  ANITA@example.org ' }, { email: 'other@example.org' }])(
   'updates only the matched lead, preserving status and history %j',
   async (change) => {
@@ -211,6 +221,29 @@ it('protects the admin endpoints, rejects cross-site requests and expires sessio
   now += 8 * hour
   await second.get('/api/admin/leads').expect(401)
 })
+it('timestamps every change and queues a new delivery only on entry to qualified', async () => {
+  await post().expect(200)
+  const { _id } = (await store.leads.findOne())!
+  const agent = await login()
+  const path = '/api/admin/leads/' + _id
+  const started = now
+  for (const status of ['contacted', 'qualified', 'qualified', 'lost', 'new', 'qualified']) {
+    now += 1000
+    await agent.patch(path).send({ status }).expect(200)
+  }
+  await agent.patch(path).send({ status: 'unknown' }).expect(400)
+  expect((await store.leads.findOne())!.history).toEqual([
+    { from: 'new', to: 'contacted', at: new Date(started + 1000) },
+    { from: 'contacted', to: 'qualified', at: new Date(started + 2000) },
+    { from: 'qualified', to: 'lost', at: new Date(started + 4000) },
+    { from: 'lost', to: 'new', at: new Date(started + 5000) },
+    { from: 'new', to: 'qualified', at: new Date(started + 6000) },
+  ])
+  expect(await store.events.countDocuments()).toBe(2)
+  const latest = await agent.get(path + '/delivery').expect(200)
+  expect(latest.body.delivery.createdAt).toBe(clock().toISOString())
+})
+
 it('records only real transitions, retries after a restart and reuses the event ID', async () => {
   await post().expect(200)
   const lead = (await store.leads.findOne())!
@@ -254,6 +287,13 @@ it('stops after three retries and keeps the qualification', async () => {
   expect(await store.events.findOne()).toMatchObject({ state: 'failed', attempts: 4 })
   expect((await store.leads.findOne())!.status).toBe('qualified')
 })
+it('accepts only the secret header and never records denied daily runs', async () => {
+  const path = '/api/cron/daily'
+  await request(app).get(path).set('X-Cron-Secret', 'incorrect').expect(401)
+  await request(app).get(path).query({ secret: cronSecret }).expect(401)
+  expect(await store.reports.countDocuments()).toBe(0)
+})
+
 it('reports yesterday in IST by current status and budget with zero buckets', async () => {
   const report = () => request(app).get('/api/cron/daily').set('X-Cron-Secret', cronSecret)
   await request(app).get('/api/cron/daily').expect(401)
@@ -511,6 +551,38 @@ it('logs slow or rejected requests without query text or cookies', async () => {
     expect(line).not.toContain('ld_session')
   } finally {
     log.mockRestore()
+  }
+})
+
+it('delivers a real JSON POST to the configured receiver after a failed attempt', async () => {
+  const receiverSecret = randomUUID()
+  const server = instance({ receiverSecret }).listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Missing HTTP port')
+    const url = 'http://127.0.0.1:' + address.port + '/api/webhooks/qualified'
+    await post().expect(200)
+    const lead = (await store.leads.findOne())!
+    const agent = await login()
+    const path = '/api/admin/leads/' + lead._id
+    await agent.patch(path).send({ status: 'qualified' }).expect(200)
+    await deliver(store, url, clock(), fetch, 'incorrect')
+    expect(await store.events.findOne()).toMatchObject({ state: 'pending', outcome: 'HTTP 401' })
+    now += 60000
+    await deliver(store, url, clock(), fetch, receiverSecret)
+    const event = (await store.events.findOne())!
+    expect(event.receivedAt).toEqual(clock())
+    const { body } = await agent.get(path + '/delivery').expect(200)
+    expect(body.delivery).toMatchObject({
+      _id: event._id,
+      state: 'sent',
+      attempts: 2,
+      attemptsLog: [{ outcome: 'HTTP 401' }, { outcome: 'HTTP 204' }],
+    })
+    expect(body.delivery).not.toHaveProperty('payload')
+  } finally {
+    await server[Symbol.asyncDispose]()
   }
 })
 
