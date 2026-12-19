@@ -3,20 +3,7 @@ import { useEffect, useState } from 'react'
 import { Activity, CalendarClock, Database, LoaderCircle, Radio, RefreshCw, Webhook } from 'lucide-react'
 import type { Operations } from '../../shared/health'
 import { api } from './api'
-import { reportDate } from './SummaryButton'
-
-function time(iso: string) {
-  return (
-    new Date(iso).toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-      timeZone: 'Asia/Kolkata',
-    }) + ' IST'
-  )
-}
+import { date, reportDate } from './format'
 
 export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
   const [open, setOpen] = useState(false)
@@ -84,7 +71,7 @@ export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
           )}
           {(data || error) && (
             <div className="row checked">
-              <span>{data && 'Checked ' + time(data.checkedAt)}</span>
+              <span>{data && 'Checked ' + date(data.checkedAt, true)}</span>
               <button className="quiet" disabled={loading} onClick={() => setRefresh((x) => x + 1)}>
                 <RefreshCw className={loading ? 'spin' : ''} /> Refresh
               </button>
@@ -113,10 +100,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
   })
   return (
     <>
-      <h2 className={attention ? 'attention' : ''}>
-        {title}
-        <span>.</span>
-      </h2>
+      <h2 className={attention ? 'attention' : ''}>{title}</h2>
       <p>Qualification deliveries · All dates</p>
       <dl className="totals">
         <div>
@@ -155,11 +139,13 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
           <dd>
             {worker === 'disabled'
               ? 'Not configured'
-              : retrying
-                ? retrying + ' retrying'
-                : pending
-                  ? 'Queued'
-                  : 'Ready'}
+              : failed
+                ? failed + ' failed'
+                : retrying
+                  ? retrying + ' retrying'
+                  : pending
+                    ? 'Queued'
+                    : 'Ready'}
           </dd>
         </div>
         <div>
@@ -172,7 +158,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
       </dl>
       {lastReport && (
         <p className="run">
-          Report for {reportDate(lastReport.date)} generated {time(lastReport.at)}.
+          Report for {reportDate(lastReport.date)} generated {date(lastReport.at, true)}.
         </p>
       )}
       <section className="delivery">
@@ -184,7 +170,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
         ) : worker === 'delayed' || worker === 'stopped' ? (
           <p>Ask the operator to check the background worker.</p>
         ) : nextRetry ? (
-          <p>Next retry due {time(nextRetry)}. Retries are included in Pending.</p>
+          <p>Next retry due {date(nextRetry, true)}. Retries are included in Pending.</p>
         ) : (
           !attention && <p>No retries are scheduled.</p>
         )}

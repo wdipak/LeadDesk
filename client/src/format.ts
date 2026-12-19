@@ -10,3 +10,12 @@ export const date = (iso: string, long = false) =>
     timeZone: 'Asia/Kolkata',
   }) + (long ? ' IST' : '')
 export const title = (s: Status) => s[0]!.toUpperCase() + s.slice(1)
+
+export function reportDate(date: string) {
+  return new Date(date + 'T00:00:00+05:30').toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  })
+}

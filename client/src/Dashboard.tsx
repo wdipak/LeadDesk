@@ -15,11 +15,10 @@ import {
 } from 'lucide-react'
 import { budgets, statuses, type Lead, type Page, type Status } from '../../shared/leads'
 import { api, ApiError } from './api'
-import { reportDate } from './SummaryButton'
+import type { View } from './SummaryButton'
 import { Details } from './Details'
-import { date, title } from './format'
+import { date, reportDate, title } from './format'
 type Fail = (error: unknown) => string
-type View = (date: string, status?: Status, budget?: string) => void
 export function Dashboard({
   fail,
   header,
@@ -285,8 +284,8 @@ export function Dashboard({
               </div>
             ) : (
               !error && (
-                <div className="empty">
-                  {query ? <SearchX /> : <img src="/post.svg" alt="" />}
+                <div className={query ? 'empty' : 'empty empty-inbox'}>
+                  {query && <SearchX />}
                   <h2>{query ? 'No matching leads' : 'No enquiries yet'}</h2>
                   {query ? (
                     <button className="outline" onClick={clear}>

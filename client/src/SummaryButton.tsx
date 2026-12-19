@@ -3,18 +3,10 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, ChartColumn, ChevronRight, LoaderCircle } from 'lucide-react'
 import { budgets, statuses, type Overview, type Status } from '../../shared/leads'
 import { api } from './api'
+import { reportDate } from './format'
 
 type Period = 'yesterday' | 'today'
-type View = (date: string, status?: Status, budget?: string) => void
-
-export function reportDate(date: string) {
-  return new Date(date + 'T00:00:00+05:30').toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  })
-}
+export type View = (date: string, status?: Status, budget?: string) => void
 
 export function SummaryButton({ fail, view }: { fail: (error: unknown) => string; view: View }) {
   const [period, setPeriod] = useState<Period>()

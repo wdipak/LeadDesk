@@ -5,6 +5,7 @@ import { statuses, type Activity, type Delivery, type Lead, type Status } from '
 import { api } from './api'
 import { date, title } from './format'
 
+type DeliveryResult = { delivery: Delivery | null; enabled: boolean }
 type Fail = (error: unknown) => string
 export function Details({
   lead,
@@ -19,14 +20,14 @@ export function Details({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [delivery, setDelivery] = useState<{ delivery: Delivery | null; enabled: boolean }>()
+  const [delivery, setDelivery] = useState<DeliveryResult>()
   useEffect(() => {
     setDelivery(undefined)
     const controller = new AbortController()
     let timer: number
     async function load() {
       try {
-        const result = await api<{ delivery: Delivery | null; enabled: boolean }>(
+        const result = await api<DeliveryResult>(
           '/admin/leads/' + lead._id + '/delivery',
           'GET',
           undefined,
@@ -107,6 +108,7 @@ export function Details({
                     : 'Queued'}
             {event.outcome && ' · ' + event.outcome}
           </p>
+          {event.state === 'failed' && <p>Delivery ID · {event._id}</p>}
           {event.attemptsLog.length > 1 ? (
             <details>
               <summary>View {event.attempts} attempts</summary>

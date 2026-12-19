@@ -1,7 +1,8 @@
 :root {
   font-family: 'DM Sans Variable', sans-serif;
-  color: #142348;
-  background: #f4f7fd;
+  color: var(--ink);
+  background: var(--light);
+  --mailbox: url('/illustrations/mailbox.svg');
   --ink: #142348;
   --blue: #254fda;
   --mist: #e7eeff;
@@ -242,7 +243,7 @@ small button {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: url('/post.svg') center/cover no-repeat;
+    background: var(--mailbox) center/cover no-repeat;
   }
   .landscape .brand {
     position: relative;
@@ -512,11 +513,11 @@ select {
   padding: 24px 16px 48px;
   text-align: center;
 }
-.empty img {
+.empty-inbox::before {
+  content: '';
   width: 150px;
   height: 128px;
-  object-fit: cover;
-  object-position: 50% 64%;
+  background: var(--mailbox) center 64% / cover no-repeat;
   border-radius: 48% 52% 48% 52%/55% 48% 52% 45%;
   margin-bottom: 10px;
 }
@@ -1110,7 +1111,7 @@ meter::-moz-meter-bar {
     content: '';
     display: block;
     height: clamp(110px, 24svh, 214px);
-    background: #c8ddff url('/post.svg') center 47% / cover no-repeat;
+    background: #c8ddff var(--mailbox) center 47% / cover no-repeat;
     border-radius: 24px;
     margin: 6px 0 30px;
   }

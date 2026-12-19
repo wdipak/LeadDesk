@@ -17,6 +17,7 @@ export function EnquiryForm() {
     return {
       name,
       required: true,
+      disabled: sending,
       'aria-invalid': Boolean(errors[name]),
       'aria-describedby': errors[name] ? name + '-error' : undefined,
     }
@@ -96,8 +97,8 @@ export function EnquiryForm() {
             noValidate
             aria-label="Lekha enquiry"
             onInput={(e) => {
-              const name = (e.target as HTMLInputElement).name
-              setErrors({ ...errors, [name]: undefined })
+              const name = (e.target as HTMLInputElement).name as keyof Enquiry
+              if (errors[name]) setErrors({ ...errors, [name]: undefined })
             }}
           >
             <label>
@@ -132,7 +133,7 @@ export function EnquiryForm() {
               {error('phone')}
             </label>
             <label>
-              Business name
+              Company or business name
               <input
                 autoComplete="organization"
                 maxLength={100}

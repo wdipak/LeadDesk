@@ -46,6 +46,7 @@ export interface Page {
   pageSize: number
 }
 export interface Delivery<T = string> {
+  _id: string
   attemptsLog: { at: T; outcome: string }[]
   state: 'pending' | 'sent' | 'failed'
   attempts: number

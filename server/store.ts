@@ -26,7 +26,6 @@ interface Expiring {
   expires: Date
 }
 interface Event extends Delivery<Date> {
-  _id: string
   leadId: string
   receivedAt?: Date
   createdAt: Date
