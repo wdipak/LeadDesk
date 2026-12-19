@@ -19,8 +19,7 @@ header {
   z-index: 3;
 }
 nav,
-footer,
-.actions {
+footer {
   display: flex;
   align-items: center;
   gap: 32px;
@@ -62,8 +61,7 @@ figcaption {
   gap: 12px;
   box-shadow: none;
 }
-.action svg,
-.more svg {
+.action svg {
   width: 21px;
   height: 21px;
 }
@@ -91,17 +89,11 @@ h1 {
   text-wrap: pretty;
   line-height: 1.55;
 }
-.actions {
-  gap: clamp(16px, 2vw, 32px);
-  flex-wrap: wrap;
-}
-.actions .action {
+.hero .action {
   min-height: 60px;
   padding-inline: 28px;
   font-size: 18px;
 }
-.more,
-.nav-link,
 footer a {
   color: var(--accent);
   min-height: 44px;
@@ -114,8 +106,74 @@ figure {
 .shop {
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 45% 22% 44px 22%;
+}
+.shop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Hold the previous image underneath until the next scene has faded in. */
+  opacity: 0;
+  transition: opacity 0s 0.8s;
+}
+.shop img[aria-hidden='false'] {
+  opacity: 1;
+  z-index: 1;
+  transition: opacity 0.8s ease-in-out;
+}
+.gallery-controls {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  background: #07342ed9;
+  border-radius: 30px;
+  color: white;
+}
+.gallery-controls button {
+  width: 30px;
+  height: 44px;
+  border-radius: 50%;
+}
+.gallery-controls button:last-child {
+  width: 44px;
+}
+.gallery-controls svg {
+  width: 15px;
+  fill: currentColor;
+}
+.gallery-controls button::before {
+  transition:
+    width 0.35s var(--spring),
+    background-color 0.2s;
+}
+.gallery-controls button[aria-pressed]::before {
+  content: '';
+  background: #ffffffad;
+  width: 8px;
+  height: 8px;
+  border-radius: 12px;
+}
+.gallery-controls button[aria-pressed='true']::before {
+  width: 23px;
+  background: white;
+}
+.gallery-controls button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+.gallery-controls button:hover {
+  color: var(--ice);
+}
+.gallery-controls button[aria-pressed]:hover::before {
+  background: var(--ice);
 }
 .rays {
   position: absolute;
@@ -126,9 +184,7 @@ figure {
   transform-origin: 0 100%;
 }
 figcaption {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: grid;
   position: absolute;
   bottom: 8%;
   left: -6%;
@@ -141,33 +197,91 @@ figcaption {
   background: #c9f6d9;
   rotate: -5deg;
 }
+figcaption[data-scene='1'] {
+  background: #ffe0a1;
+  color: #50370b;
+}
+figcaption[data-scene='2'] {
+  background: #dce4ff;
+  color: #273856;
+}
+figcaption span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+figcaption span[aria-hidden='false'] {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.38s 0.2s,
+    transform 0.38s 0.2s;
+}
 figcaption svg {
   width: 24px;
   height: 24px;
 }
-.lower {
+#features {
   background: #e1f2e9;
-  border-radius: clamp(32px, 5vw, 80px) clamp(32px, 5vw, 80px) 0 0;
+  border-radius: clamp(32px, 5vw, 80px);
 }
 .content {
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
   gap: 7%;
   align-items: start;
   padding-block: clamp(52px, 6vw, 98px);
-}
-#features {
-  padding-top: 24px;
 }
 h2 {
   font-size: clamp(32px, 3.25vw, 48px);
   font-weight: 700;
   letter-spacing: -0.055em;
 }
-.content p {
+.content p,
+.request p {
   margin: 12px 0 28px;
   font-size: 17px;
   text-wrap: pretty;
   color: #334f48;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 28px 36px;
+}
+.choices button {
+  min-height: 46px;
+  padding: 10px 17px;
+  background: #f7fcf8;
+  border-radius: 14px;
+  letter-spacing: -0.02em;
+}
+.choices button[aria-pressed='true'] {
+  background: var(--accent);
+  border-radius: 32px;
+  color: white;
+}
+.example h3 {
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.example p {
+  max-width: 45ch;
+  line-height: 1.6;
+}
+@media (min-width: 891px) and (min-height: 720px) {
+  .audience {
+    position: sticky;
+    top: 112px;
+  }
 }
 .features {
   display: grid;
@@ -222,16 +336,31 @@ details[open] summary svg:last-child {
   font-size: 16px;
 }
 .content .note {
-  margin-top: 20px;
-  font-size: 15px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 630;
+  margin: 22px 0 0;
+  font-size: 16px;
 }
 .request {
+  width: min(89%, 760px);
+  margin: clamp(48px, 7vw, 110px) auto;
   background: white;
   padding: clamp(26px, 3.1vw, 48px);
   border-radius: 40px;
 }
-.request h2 {
-  font-size: clamp(30px, 2.6vw, 40px);
+.request h2,
+.request p {
+  text-align: center;
+}
+.receipt {
+  text-align: center;
+}
+.receipt svg {
+  display: block;
+  margin-inline: auto;
 }
 .request :is(input, select, textarea) {
   border-radius: 13px;
@@ -270,11 +399,6 @@ summary {
   .enquiry .primary:hover svg {
     transform: translateX(4px);
   }
-  .more:hover svg {
-    transform: translateY(4px);
-  }
-  .nav-link:hover,
-  .more:hover,
   footer a:hover {
     color: #002e25;
     text-decoration: underline;
@@ -289,6 +413,7 @@ summary {
   figure:hover figcaption {
     transform: translateY(-6px) rotate(4deg);
   }
+  .choices button[aria-pressed='false']:hover,
   details:not([open]):hover {
     background: #d1ecdd;
   }
@@ -297,6 +422,9 @@ summary {
   transform: scale(0.96);
 }
 @media (prefers-reduced-motion: no-preference) {
+  nav .action {
+    animation: open 0.2s ease-out;
+  }
   .rays {
     animation: shine 3.6s ease-in-out 1;
   }
@@ -310,6 +438,7 @@ summary {
     }
   }
   details[open] p,
+  .example,
   .receipt {
     animation: open 0.25s ease-out;
   }
@@ -353,13 +482,10 @@ summary {
     gap: 4%;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   }
-  .actions .action {
+  .hero .action {
     min-height: 54px;
     padding-inline: 21px;
     font-size: 16px;
-  }
-  .more {
-    font-size: 15px;
   }
   .content details p {
     margin-left: 22px;
@@ -371,18 +497,12 @@ summary {
     gap: 38px;
     max-width: 640px;
   }
-  #features {
-    padding-top: 0;
+  .choices {
+    margin-block: 20px 24px;
   }
   .copy p {
     font-size: 17px;
     margin: 17px 0 22px;
-  }
-  .actions {
-    gap: 10px;
-  }
-  .more {
-    display: none;
   }
 }
 @media (max-width: 720px) {
@@ -436,9 +556,6 @@ summary {
     padding-block: 40px;
     gap: 32px;
   }
-  .more {
-    display: inline-flex;
-  }
   .request {
     border-radius: 28px;
     padding: 26px 20px;
@@ -453,41 +570,63 @@ summary {
     font-size: 14px;
   }
 }
+@media (max-width: 520px), (min-width: 721px) and (max-width: 850px) {
+  .gallery-controls {
+    bottom: 12px;
+    right: 10px;
+  }
+  .gallery-controls button {
+    width: 26px;
+  }
+  figcaption {
+    bottom: 9%;
+    padding: 12px;
+    font-size: 14px;
+  }
+}
 @media (max-width: 520px) {
-  .nav-link {
-    display: none;
-  }
-  .actions {
-    justify-content: space-between;
-  }
-  .actions .action {
+  .hero .action {
     padding-inline: 17px;
     gap: 7px;
   }
-  .more {
-    gap: 4px;
-    font-size: 14px;
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .choices button {
+    font-size: 15px;
+    padding: 8px 3px;
   }
   summary {
     padding: 18px 16px;
     gap: 10px;
   }
-  .request {
-    margin-inline: -6px;
-  }
-}
-@media (max-width: 369px) {
-  .more {
-    display: none;
+  :root {
+    scroll-padding-top: 80px;
   }
   .request {
-    padding: 24px 16px;
+    width: 93%;
+    padding: 26px 16px;
+  }
+  .request h2 {
+    font-size: clamp(26px, 7.3vw, 32px);
+  }
+  .request > p {
+    margin: 8px 0 15px;
+    font-size: 16px;
+  }
+  .request .enquiry {
+    gap: 12px;
+  }
+  .request label {
+    gap: 5px;
   }
 }
-@media (max-width: 520px) {
-  :root { scroll-padding-top: 80px; }
-  .request { padding-block: 22px; }
-  .request > p { margin: 8px 0 15px; font-size: 16px; }
-  .request .enquiry { gap: 12px; }
-  .request label { gap: 5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shop img,
+  figcaption span {
+    transition: none;
+  }
 }

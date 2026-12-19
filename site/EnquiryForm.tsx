@@ -89,7 +89,7 @@ export function EnquiryForm() {
       ) : (
         <>
           <h2>Enquire about Lekha</h2>
-          <p>Tell us about your shop and what you need help with.</p>
+          <p>Tell us about your work and what you need help with.</p>
           <form
             className="enquiry"
             onSubmit={submit}
@@ -136,7 +136,7 @@ export function EnquiryForm() {
               <input
                 autoComplete="organization"
                 maxLength={100}
-                placeholder="Shop or company"
+                placeholder="Your name or business"
                 {...field('company')}
               />
               {error('company')}
@@ -161,7 +161,7 @@ export function EnquiryForm() {
               <textarea
                 rows={3}
                 maxLength={2000}
-                placeholder="For example, how can I track unpaid bills for regular customers?"
+                placeholder="For example, can I turn a client estimate into a GST invoice?"
                 {...field('message')}
               />
               {error('message')}

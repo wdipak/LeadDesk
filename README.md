@@ -1,6 +1,6 @@
 # LeadDesk
 
-LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Shop owners can ask about billing, stock or customer dues on Cloudflare Pages. The enquiry goes directly to the Express API on Render, which also hosts the password-protected inbox.
+LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Freelancers and business owners can explore Lekha’s invoicing, GST, inventory and bookkeeping tools and send an enquiry on Cloudflare Pages. The enquiry goes directly to the Express API on Render, which also hosts the password-protected inbox.
 
 [Lekha](https://lekha-7qd.pages.dev/) · [Send an enquiry](https://lekha-7qd.pages.dev/#enquiry) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
 

@@ -24,7 +24,7 @@ export const enquiry = z
       .string()
       .trim()
       .regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number'),
-    company: line('company name'),
+    company: line('business name or your own name'),
     budget: z.enum(budgets, { error: 'Choose a budget range' }),
     message: z.string().trim().min(1, 'Enter a message').max(2000, 'Use 2,000 characters or fewer'),
     website: z.string().max(0).optional(),
