@@ -158,10 +158,10 @@ I’d spend the first day adding individual staff logins and recording who chang
 
 ### X1 — SOP-07
 
-Draft for the team channel at 18:30
+Team update for 18:30
 
 ```text
-Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 1.5
+Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 3
 ```
 
 ### X3 — Qualification and reporting
