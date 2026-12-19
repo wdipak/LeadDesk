@@ -1,6 +1,6 @@
 # LeadDesk operations
 
-Sign in to the [inbox](https://leaddesk-swdz.onrender.com/admin) and open **Operations**. It checks the database, delivery service and report history every 30 seconds while open. **Refresh** checks immediately.
+Sign in to the [inbox](https://leaddesk-swdz.onrender.com/admin) and open **Operations**. It checks the database, delivery service and report history every 30 seconds while open. **Refresh** checks immediately. On phones, **Summary** opens the daily report and **CSV** exports the filtered list.
 
 ## Find an enquiry
 
@@ -15,13 +15,13 @@ Changing a lead to **Qualified** automatically sends its details to the configur
 | Delivered | The destination accepted the delivery. If an external tool is missing the record, ask its owner to check it. |
 | Queued or Retry scheduled | Leave the status alone. After a failure, LeadDesk waits 1 minute, then 5 minutes, then 30 minutes between attempts. A sleeping service catches up when it wakes. |
 | Destination not configured or Setup needed | Ask the operator to check the delivery address. Queued deliveries resume when enabled. |
-| Failed after all attempts | Expand **View 4 attempts**. Share the delivery ID and attempt times privately with the operator so they can check the destination before resending. |
+| Failed after all attempts | Open **Operations → Recent failures**. Expand a failure to see the delivery ID, times and results. For the latest delivery on a specific lead, open that lead and choose **View 4 attempts**. |
 
-Changing away from **Qualified** and back sends a new delivery. Avoid doing this to retry. **Operations** counts retries as pending. If it says **Needs attention**, share the failed check and time with the operator.
+**Recent failures** shows the last three failures. For **Access denied**, ask the operator to check the receiving account’s permissions. For a connection or service error, ask them to check the receiving service. Share the ID and time privately so they can check whether the delivery arrived. Changing away from **Qualified** and back sends a new delivery and can create duplicates.
 
 ## Check yesterday’s report
 
-Open **Daily summary → Yesterday**. It counts each lead first received between two midnights in India, using its current status and budget. Choose a nonzero count to see the leads behind it. Zero is valid.
+Open **Daily summary → Yesterday**. It counts each lead first received between two midnights in India, using its current status and budget. Choose a nonzero count to see the leads behind it. Zero is valid. **Copy summary** copies only the date and totals. If the browser blocks copying, select the displayed text and copy it manually.
 
 The report runs when a reporting tool requests it. **Operations → Daily report** shows the last successful request. Opening the summary does not run the automation.
 

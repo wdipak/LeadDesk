@@ -1,9 +1,9 @@
 import { Panel } from './Panel'
 import { useEffect, useState } from 'react'
-import { ArrowRight, ChartColumn, ChevronRight, LoaderCircle } from 'lucide-react'
+import { ArrowRight, ChartColumn, Copy, Check, ChevronRight, LoaderCircle } from 'lucide-react'
 import { budgets, statuses, type Overview, type Status } from '../../shared/leads'
 import { api } from './api'
-import { reportDate } from './format'
+import { reportDate, summaryText } from './format'
 
 type Period = 'yesterday' | 'today'
 export type View = (date: string, status?: Status, budget?: string) => void
@@ -33,8 +33,9 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
   }, [period, fail, retry])
   return (
     <>
-      <button className="outline" onClick={() => choose('yesterday')}>
-        <ChartColumn /> Daily summary
+      <button className="outline" aria-label="Daily summary" onClick={() => choose('yesterday')}>
+        <ChartColumn /> <span className="full-label">Daily summary</span>
+        <span className="short-label">Summary</span>
       </button>
       {period && (
         <Panel className="summary" title="Daily summary" close={() => setPeriod(undefined)}>
@@ -79,17 +80,53 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
 
 function Report({ report, webhook, period, view }: Overview & { period: Period; view: View }) {
   const { total, date, byStatus, byBudget } = report
+  const [copy, setCopy] = useState<'ready' | 'copied' | 'manual'>('ready')
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(summaryText(report))
+      setCopy('copied')
+    } catch {
+      setCopy('manual')
+    }
+  }
   return (
     <>
       <h2 aria-live="polite">
         {total} {total === 1 ? 'enquiry' : 'enquiries'} {period}
       </h2>
       <p>{reportDate(date)} · IST</p>
+      <div className="report-actions">
+        {total > 0 && (
+          <button className="view-day" onClick={() => view(date)}>
+            {total === 1 ? 'View lead' : 'View leads'} <ArrowRight />
+          </button>
+        )}
+        <button className="quiet" onClick={copyReport} aria-live="polite">
+          {copy === 'copied' ? (
+            <>
+              <Check /> Copied
+            </>
+          ) : (
+            <>
+              <Copy /> Copy summary
+            </>
+          )}
+        </button>
+      </div>
+      {copy === 'manual' && (
+        <label>
+          Copy these totals
+          <textarea
+            readOnly
+            rows={6}
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            value={summaryText(report)}
+          />
+        </label>
+      )}
       {total > 0 ? (
         <>
-          <button className="view-day" onClick={() => view(date)}>
-            {total === 1 ? 'View lead' : 'View all ' + total + ' leads'} <ArrowRight />
-          </button>
           <h3>Current status</h3>
           {statuses.map((s) => (
             <button key={s} className="report-row" disabled={!byStatus[s]} onClick={() => view(date, s)}>
@@ -124,9 +161,7 @@ function Report({ report, webhook, period, view }: Overview & { period: Period; 
           All dates · {webhook.pending} pending · {webhook.failed} failed
         </p>
         {!webhook.enabled && <p>Ask your operator to configure the webhook destination.</p>}
-        {webhook.failed > 0 && (
-          <p>Some deliveries ran out of retries. Ask your operator to check the delivery logs.</p>
-        )}
+        {webhook.failed > 0 && <p>Open Operations to check the most recent failures.</p>}
       </section>
     </>
   )

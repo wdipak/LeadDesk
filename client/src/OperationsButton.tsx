@@ -1,3 +1,4 @@
+import { AttemptHistory } from './AttemptHistory'
 import { Panel } from './Panel'
 import { useEffect, useState } from 'react'
 import { Activity, CalendarClock, Database, LoaderCircle, Radio, RefreshCw, Webhook } from 'lucide-react'
@@ -83,7 +84,7 @@ export function OperationsButton({ fail }: { fail: (e: unknown) => string }) {
   )
 }
 
-function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Operations) {
+function Snapshot({ database, worker, deliveries, lastReport, checkedAt, recentFailures }: Operations) {
   const { sent, pending, failed, retrying, nextRetry } = deliveries
   const attention = database !== 'connected' || worker === 'delayed' || worker === 'stopped' || failed > 0
   const title = attention
@@ -116,6 +117,15 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
           <dd className={failed ? 'attention' : ''}>{failed.toLocaleString('en-IN')}</dd>
         </div>
       </dl>
+      {recentFailures.length > 0 && (
+        <section className="failures">
+          <strong>Recent failures</strong>
+          <p>Share the delivery ID with the operator. Check whether it arrived before sending again.</p>
+          {recentFailures.map((event) => (
+            <AttemptHistory key={event._id} delivery={event} showOutcome />
+          ))}
+        </section>
+      )}
       <dl className="services">
         <div>
           <dt>
@@ -162,8 +172,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
         </p>
       )}
       <section className="delivery">
-        <b>{attention || worker === 'disabled' ? 'Action needed' : 'Delivery checks'}</b>
-        {failed > 0 && <p>Ask the operator to check failed deliveries before resending anything.</p>}
+        <b>Delivery checks</b>
         {database !== 'connected' && <p>Ask the operator to check the database connection.</p>}
         {worker === 'disabled' ? (
           <p>Ask your operator to configure the webhook destination.</p>
@@ -172,7 +181,7 @@ function Snapshot({ database, worker, deliveries, lastReport, checkedAt }: Opera
         ) : nextRetry ? (
           <p>Next retry due {date(nextRetry, true)}. Retries are included in Pending.</p>
         ) : (
-          !attention && <p>No retries are scheduled.</p>
+          <p>No retries are scheduled.</p>
         )}
         {!lastReport && <p>The daily report runs when the reporting tool requests it.</p>}
       </section>

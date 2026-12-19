@@ -1,3 +1,4 @@
+import { AttemptHistory } from './AttemptHistory'
 import { Panel } from './Panel'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronDown, Mail, Phone, NotebookPen } from 'lucide-react'
@@ -108,16 +109,8 @@ export function Details({
                     : 'Queued'}
             {event.outcome && ' · ' + event.outcome}
           </p>
-          {event.state === 'failed' && <p>Delivery ID · {event._id}</p>}
           {event.attemptsLog.length > 1 ? (
-            <details>
-              <summary>View {event.attempts} attempts</summary>
-              {event.attemptsLog.map((attempt, i) => (
-                <p key={i}>
-                  {date(attempt.at, true)} · {attempt.outcome}
-                </p>
-              ))}
-            </details>
+            <AttemptHistory delivery={event} />
           ) : (
             event.lastAttempt && (
               <p>

@@ -126,10 +126,15 @@ export function Dashboard({
             </button>
             <button
               className="primary"
+              aria-label="Export CSV"
+              title="Export CSV"
               onClick={exportList}
               disabled={!data?.total || loading || exporting || q !== text.trim()}
             >
-              {exporting ? <LoaderCircle className="spin" /> : <Download />} Export CSV
+              {exporting ? <LoaderCircle className="spin" /> : <Download />}{' '}
+              <span>
+                <span className="full-label">Export </span>CSV
+              </span>
             </button>
           </div>
         </div>

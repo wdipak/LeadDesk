@@ -386,8 +386,15 @@ nav .outline,
 .dash-title {
   margin: 0 4px 26px;
 }
-.admin-actions,
-.dash-title h1 {
+.short-label {
+  display: none;
+}
+.dash-title,
+.pages {
+  flex-wrap: wrap;
+}
+.admin-actions {
+  margin-left: auto;
   white-space: nowrap;
 }
 .admin-actions .primary:disabled {
@@ -835,10 +842,43 @@ ol {
   background: var(--blue);
   color: white;
 }
-.view-day {
+.report-actions {
+  display: flex;
+  gap: 6px;
   margin: 14px 0;
-  width: 100%;
-  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.report-actions button {
+  font-size: 14px;
+  padding-inline: 12px;
+  color: var(--blue);
+}
+.failures {
+  background: #fff2ed;
+  padding: 16px;
+  color: #823321;
+  font-size: 14px;
+  border-radius: 18px;
+  margin-bottom: 12px;
+}
+.failures > p {
+  margin: 5px 0 12px;
+}
+.failures summary {
+  color: inherit;
+}
+.attempts summary {
+  padding: 10px 0;
+}
+.attempts code {
+  display: block;
+  color: var(--ink);
+  user-select: all;
+  margin-bottom: 8px;
+}
+.attempts p {
+  font-size: 13px;
+  margin-block: 5px;
 }
 .report-row {
   width: 100%;
@@ -1143,7 +1183,7 @@ a:active {
   }
   .tools {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 16px;
     gap: 10px;
   }
@@ -1200,31 +1240,57 @@ a:active {
   .wrap {
     width: calc(100% - 28px);
   }
-  .masthead .brand {
-    font-size: 23px;
+  .masthead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 12px;
+    gap: 10px 6px;
   }
-  .masthead .website span {
+  .masthead .brand {
+    font-size: 22px;
+    gap: 7px;
+  }
+  .masthead .website,
+  .full-label {
     display: none;
   }
-  .account .website {
-    min-width: 40px;
+  .short-label {
+    display: inline;
   }
   .account .quiet {
-    padding: 0 5px;
+    padding: 0 6px;
     font-size: 14px;
+    gap: 6px;
   }
-  nav a,
-  nav .outline {
-    padding: 0 8px;
+  nav {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 0.8fr 1fr 1.1fr;
+    gap: 3px;
+  }
+  nav > a,
+  nav > .outline {
+    min-width: 0;
+    padding: 7px 2px;
     font-size: 13px;
-    gap: 5px;
-    flex: auto;
-  }
-  nav > :is(button, a) svg {
-    width: 17px;
+    flex-direction: column;
+    gap: 3px;
+    line-height: 1.25;
+    border-radius: 17px;
+    overflow-wrap: anywhere;
   }
   .dash-title h1 {
-    font-size: 29px;
+    font-size: clamp(24px, 7vw, 29px);
+  }
+  .admin-actions .primary {
+    padding-inline: 14px;
+    gap: 6px;
+  }
+  .search {
+    min-width: 0;
+  }
+  .tools:has(option:checked:not([value=''])) {
+    grid-template-columns: minmax(0, 1fr);
   }
   .grid-row {
     padding: 16px 14px;
@@ -1258,21 +1324,13 @@ a:active {
   }
   .welcome .website {
     font-size: 12px;
+    padding-inline: 6px;
   }
   .login h1 {
     font-size: 32px;
   }
   .login p {
     font-size: 14px;
-  }
-  .login input {
-    font-size: 15px;
-  }
-  .dash-title h1 {
-    font-size: 24px;
-  }
-  .admin-actions .primary svg:not(.spin) {
-    display: none;
   }
   .tools select {
     font-size: 13px;
@@ -1282,25 +1340,13 @@ a:active {
     right: 5px;
     width: 15px;
   }
-  .search input {
-    font-size: 14px;
-  }
   .search {
     gap: 7px;
     padding: 0 12px;
   }
   .admin-actions .primary {
-    padding: 0 10px;
-    gap: 4px;
+    padding-inline: 11px;
     font-size: 13px;
-  }
-  nav a,
-  nav .outline {
-    padding: 0 6px;
-    font-size: 12px;
-  }
-  nav > :is(button, a) svg {
-    display: none;
   }
   .grid-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1322,6 +1368,11 @@ a:active {
   }
   .pages div {
     gap: 6px;
+  }
+}
+@media (max-width: 345px) {
+  .tools {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 760px) and (max-height: 620px) {

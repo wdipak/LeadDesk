@@ -70,6 +70,7 @@ export class Store {
       this.leads.createIndex({ budget: 1, status: 1, createdAt: -1, _id: -1 }),
       this.activity.createIndex({ leadId: 1, at: -1 }),
       this.events.createIndex({ state: 1, nextAttempt: 1 }),
+      this.events.createIndex({ lastAttempt: -1 }, { partialFilterExpression: { state: 'failed' } }),
       this.events.createIndex({ leadId: 1, createdAt: -1 }),
     ])
   }

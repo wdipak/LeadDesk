@@ -2,7 +2,7 @@ import type { Router } from 'express'
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import type { DatabaseStatus, Operations, WorkerState } from '../shared/health.js'
-import type { Overview } from '../shared/leads.js'
+import type { Delivery, Overview } from '../shared/leads.js'
 import { hash, type Store } from './store.js'
 import { log } from './log.js'
 
@@ -52,7 +52,7 @@ export function registerOperations(
   })
 
   router.get('/admin/operations', async (_req, res) => {
-    const [sent, pending, failed, retrying, next, last] = await Promise.all([
+    const [sent, pending, failed, retrying, next, last, recentFailures] = await Promise.all([
       store.events.countDocuments({ state: 'sent' }),
       store.events.countDocuments({ state: 'pending' }),
       store.events.countDocuments({ state: 'failed' }),
@@ -62,12 +62,22 @@ export function registerOperations(
         { sort: { nextAttempt: 1 }, projection: { nextAttempt: 1 } },
       ),
       store.reports.findOne({ _id: 'daily' }),
+      store.events
+        .find({ state: 'failed' })
+        .sort({ lastAttempt: -1 })
+        .limit(3)
+        .project<Pick<Delivery<Date>, '_id' | 'attemptsLog'>>({ _id: 1, attemptsLog: 1 })
+        .toArray(),
     ])
     res.json({
       checkedAt: clock().toISOString(),
       database: await databaseStatus(),
       worker: webhookEnabled ? (workerState?.() ?? 'stopped') : 'disabled',
       lastReport: last ? { date: last.date, at: last.at.toISOString() } : null,
+      recentFailures: recentFailures.map(({ _id, attemptsLog }) => ({
+        _id,
+        attemptsLog: attemptsLog.map(({ at, outcome }) => ({ at: at.toISOString(), outcome })),
+      })),
       deliveries: { sent, pending, failed, retrying, nextRetry: next?.nextAttempt.toISOString() ?? null },
     } satisfies Operations)
   })

@@ -1,8 +1,10 @@
 # LeadDesk
 
-LeadDesk is the private inbox for Lekha, an Android billing and bookkeeping app. Freelancers and business owners can explore Lekha’s invoicing, GST, inventory and bookkeeping tools and send an enquiry on Cloudflare Pages. The enquiry goes directly to the Express API on Render, which also hosts the password-protected inbox.
+LeadDesk collects enquiries for Lekha, an Android bookkeeping app. The public React form runs on Cloudflare Pages. One Node.js service on Render hosts the private inbox, API and delivery worker. MongoDB stores leads, sessions and pending deliveries.
 
-[Lekha](https://lekha-7qd.pages.dev/) · [Send an enquiry](https://lekha-7qd.pages.dev/#enquiry) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+[Enquiry form](https://lekha-7qd.pages.dev/#enquiry) · [Admin sign-in](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Performance results](BENCHMARKS.md)
+
+[Walkthrough](#try-the-workflow) · [Automated operations](#part-x-automated-operations) · [Login review](#part-3-login-review) · [Scaling](#part-4-scaling-leaddesk)
 
 ## Run locally
 
@@ -28,19 +30,43 @@ Open the [form](http://localhost:5174/#enquiry) and [inbox](http://localhost:517
 1. Submit a fictional enquiry with a 10-digit Indian mobile number starting with 6–9. The form displays +91. Setup budget is an estimate from the visitor, and **Not sure yet** is a valid selection.
 2. Send another message with the same email or phone. Refresh the inbox and search for the lead. Open **Activity → Previous enquiry** to compare the earlier message and budget.
 3. Add a private note. Change **Status** to **Contacted**, then **Qualified**. Check the timestamps and the webhook result. Local delivery stays queued until a destination is configured.
-4. Open **Daily summary → Today**. Select a status or budget with a nonzero count to open its leads. **Export CSV** downloads all matching pages. Earlier messages and private notes stay in the dashboard.
-5. Choose **Operations** to see database and worker status, webhook totals, scheduled retries and the last successful report request.
+4. Open **Daily summary → Today**. Use **Copy summary** for a breakdown without customer details, or select a nonzero count to inspect those leads. **Export CSV** downloads all matching pages. Earlier messages and private notes stay in the dashboard.
+5. Choose **Operations** to see the next retry, the three most recent failures and the last successful report request.
+
+## Part X. Automated operations
+
+### X1 — SOP-07
+
+18:30 team update
+
+```text
+Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 3
+```
+
+### X3. Qualification and reporting
+
+**What happens if the receiving service is down?** The [status change](server/store.ts) and the delivery record commit together. The [worker](server/delivery.ts) sends JSON to `WEBHOOK_URL` and retries after 1, 5 and 30 minutes. A restart leaves pending work in MongoDB. If the receiver saved a request but its reply was lost, the retry carries the same `Idempotency-Key` so the receiver can recognise it.
+
+The hosted destination is LeadDesk’s own receipt endpoint. To see a failed delivery recover locally, run the following test. It sends a real POST to a temporary server, receives HTTP 401, advances the test clock by a minute and checks the successful HTTP 204 receipt.
+
+```sh
+npm test -- -t "delivers a real JSON POST" --reporter=verbose
+```
+
+**What does yesterday mean?** [GET /api/cron/daily](server/operations.ts) requires the `X-Cron-Secret` header set to `CRON_SECRET`. The report includes leads first received from midnight yesterday up to midnight today in India. Each lead appears once, under its current status and budget. A late status change can move a lead between groups without changing the total. Empty groups return zero.
+
+The [operations guide](OPERATIONS.md) covers daily checks and recovery.
 
 ## How it works
 
-The [React form](site/EnquiryForm.tsx) and Express API share a [Zod schema](shared/leads.ts). Express serves the built dashboard and API alongside the webhook worker in one Node process. The [store](server/store.ts) uses the MongoDB driver and separate `lekha_` collections.
+The [form](site/EnquiryForm.tsx) and [API](server/routes.ts) share a [Zod schema](shared/leads.ts). The [store](server/store.ts) handles MongoDB queries and transactions.
 
 - **Intake.** `POST /api/enquiries` validates all six fields. A filled honeypot gets a success response and saves nothing. The database counts five attempts per IP in a rolling hour, including invalid submissions and duplicates. Further attempts get HTTP 429 and a retry time.
 - **Duplicates.** A transaction locks the normalized email and phone in a consistent order. A match on either within 24 hours of the last enquiry updates the lead and preserves its earlier message and budget. Status changes and notes leave that window alone. At exactly 24 hours a new lead is created. If the two identifiers match different active leads, the API returns 409 and changes neither.
 - **Access.** `POST /api/login` uses [Passport Local](server/auth.ts) and salted scrypt to verify the configured administrator. The signed, HTTP-only session cookie expires after eight hours. Sessions live in MongoDB. Signing out destroys the session. Changing the admin credentials or signing secret invalidates existing cookies.
 - **Inbox.** `GET /api/admin/leads` and `/api/admin/leads.csv` share search, budget, status and IST date filters. The [inbox](server/inbox.ts) shows newest first, 12 per page. A full Indian mobile number searches the indexed phone field. Shorter fragments match name, email or phone. The server streams CSV, escapes quotes and guards against spreadsheet formulas. The browser currently buffers the download.
 - **Activity.** `PATCH /api/admin/leads/:id` records each real status transition and queues the qualification event in one transaction. The same lead path supports `GET /activity`, `POST /notes` and `GET /delivery`.
-- **Reporting.** `GET /api/admin/overview` shows yesterday or today. Like the [daily endpoint](#x3--qualification-and-reporting), it counts leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts.
+- **Reporting.** `GET /api/admin/overview` shows yesterday or today. Like the [daily endpoint](#x3-qualification-and-reporting), it counts leads first received in the selected India calendar day, grouped by current status and budget. Empty groups have zero counts.
 - **Operations.** The protected [operations API](server/operations.ts) reads delivery state from MongoDB and checks the local worker. The server logs delivery attempts, generated reports, errors and requests taking at least 300 ms as JSON. The request ID links an HTTP response to a log entry. Request bodies, cookies and search terms stay out of these logs.
 
 ## Configuration and hosting
@@ -63,7 +89,7 @@ For Render, connect the repository as a Blueprint using [render.yaml](render.yam
 
 UptimeRobot checks the [hosted readiness endpoint](https://leaddesk-swdz.onrender.com/api/ready) every five minutes and sends email and mobile alerts. This is a readiness check. [Render Free services can sleep](https://render.com/docs/free), which can delay queued deliveries. Use an always-on instance when retry timing matters.
 
-## Part 3 — Login review
+## Part 3. Login review
 
 The sample route assumes a users collection. I kept this exercise separate from LeadDesk’s Passport implementation.
 
@@ -142,7 +168,7 @@ export function installLogin(app, { users, store, secret, origin, limit }) {
 
 I used the [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [password storage recommendations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [Express session API](https://expressjs.com/en/resources/middleware/session/) for this review.
 
-## Part 4 — What breaks first at 50,000 leads a day and 20 staff?
+## Part 4. Scaling LeadDesk
 
 At 50,000 leads a day, intake averages 0.58 per second. The more immediate problem is searching 1.5 million records after a month. In my [local k6 run](BENCHMARKS.md) with one million leads, 20 concurrent inbox readers saw a p95 of 1,495 ms. Each request recomputed the same status counts.
 
@@ -153,18 +179,3 @@ Twenty staff need individual accounts and protection against stale edits. I’d 
 ## With two more days
 
 I’d spend the first day adding individual staff logins and recording who changed each lead. On the second day I’d test the substring index with real search patterns, benchmark larger exports and add a way to retry failed deliveries after checking the receiving tool.
-
-## Part X — Automated operations
-
-### X1 — SOP-07
-
-Team update for 18:30
-
-```text
-Done: Deployed the Lekha enquiry form and LeadDesk inbox, verified duplicate and spam protection, tested webhook retries and daily reports | Blocked: none | Next: Review the first daily report against the inbox | Hours: 3
-```
-
-### X3 — Qualification and reporting
-
-- A [status change](server/store.ts) into **Qualified** queues one JSON POST to `WEBHOOK_URL`. The [delivery worker](server/delivery.ts) retries after 1, 5 and 30 minutes using the same `Idempotency-Key`. The hosted destination is LeadDesk's own receipt endpoint.
-- [GET /api/cron/daily](server/operations.ts) requires `X-Cron-Secret` set to `CRON_SECRET`. It returns yesterday’s date, timezone, total and counts by status and budget. The [operations guide](OPERATIONS.md) explains how to check both workflows.

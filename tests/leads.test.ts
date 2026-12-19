@@ -8,6 +8,7 @@ import { createApp } from '../server/app.js'
 import { Store, hour, day } from '../server/store.js'
 import { deliver } from '../server/delivery.js'
 import { budgets } from '../shared/leads.js'
+import { summaryText } from '../client/src/format.js'
 
 let replica: MongoMemoryReplSet
 let client: MongoClient
@@ -287,6 +288,51 @@ it('stops after three retries and keeps the qualification', async () => {
   expect(await store.events.findOne()).toMatchObject({ state: 'failed', attempts: 4 })
   expect((await store.leads.findOne())!.status).toBe('qualified')
 })
+it('shows the three latest failed deliveries without exposing lead data', async () => {
+  const failedIds: string[] = []
+  for (let i = 0; i < 4; i++) {
+    const phone = String(9800000000 + i)
+    await store.submit({ ...contact, email: 'fail' + i + '@example.org', phone }, clock())
+    const lead = (await store.leads.findOne({ phone }))!
+    await store.change(lead._id, 'qualified', clock())
+    for (const delay of [0, 60, 300, 1800]) {
+      now += delay * 1000
+      await deliver(store, 'https://example.test/', clock(), async () => new Response(null, { status: 503 }))
+    }
+    const event = (await store.events.findOne({ leadId: lead._id }))!
+    failedIds.unshift(event._id)
+  }
+  const agent = await login()
+  const { body, text } = await agent.get('/api/admin/operations').expect(200)
+  expect(body.deliveries.failed).toBe(4)
+  expect(body.recentFailures.map((row: { _id: string }) => row._id)).toEqual(failedIds.slice(0, 3))
+  for (const row of body.recentFailures) {
+    expect(Object.keys(row).sort()).toEqual(['_id', 'attemptsLog'])
+    expect(row.attemptsLog).toHaveLength(4)
+    expect(row.attemptsLog[3].outcome).toBe('HTTP 503')
+  }
+  expect(body.recentFailures[0].attemptsLog[3].at).toBe(clock().toISOString())
+  for (const field of [contact.name, contact.message, contact.company, '@example.org', '9800000000'])
+    expect(text).not.toContain(field)
+})
+
+it('copies only the dated report totals, including zero groups and the current status', async () => {
+  await post().expect(200)
+  await store.change((await store.leads.findOne())!._id, 'contacted', clock())
+  now += day
+  const report = await store.summary(clock())
+  const text = summaryText(report)
+  expect(text).toContain('19 December 2026 IST')
+  expect(text).toContain('1 enquiry')
+  expect(text).toContain('Contacted · 1')
+  expect(text).toContain('New · 0')
+  expect(text).toContain(contact.budget + ' · 1')
+  for (const value of Object.values(contact)) {
+    if (value !== contact.budget) expect(text).not.toContain(value)
+  }
+  expect(summaryText(await store.summary(clock(), 'today'))).toContain('0 enquiries')
+})
+
 it('accepts only the secret header and never records denied daily runs', async () => {
   const path = '/api/cron/daily'
   await request(app).get(path).set('X-Cron-Secret', 'incorrect').expect(401)
