@@ -1,0 +1,453 @@
+import { randomUUID } from 'node:crypto'
+import { MongoClient } from 'mongodb'
+import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
+import request from 'supertest'
+import { beforeAll, afterAll, beforeEach, it, expect, vi } from 'vitest'
+import { createApp } from '../server/app.js'
+import { Store, hour, day } from '../server/store.js'
+import { deliver } from '../server/delivery.js'
+import { budgets } from '../shared/leads.js'
+
+let replica: MongoMemoryReplSet
+let client: MongoClient
+let store: Store
+let app: ReturnType<typeof createApp>
+let now: number
+const clock = () => new Date(now)
+const adminPassword = randomUUID()
+const adminEmail = 'admin@example.test'
+const sessionSecret = randomUUID()
+const cronSecret = randomUUID()
+const contact = {
+  name: 'Anita Das',
+  company: 'Strata',
+  email: 'anita@example.org',
+  phone: '9812345678',
+  message: 'Enquiry for a website',
+  budget: budgets[1],
+}
+const post = (values = {}) =>
+  request(app)
+    .post('/api/enquiries')
+    .send({ ...contact, ...values })
+async function login() {
+  const agent = request.agent(app)
+  await agent
+    .post('/api/login')
+    .send({ email: adminEmail, password: adminPassword })
+    .expect(200)
+    .expect('Set-Cookie', /HttpOnly.*SameSite=Strict/)
+  return agent
+}
+
+beforeAll(async () => {
+  replica = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+  client = await MongoClient.connect(replica.getUri('test'))
+}, 180000)
+afterAll(async () => {
+  await client?.close()
+  await replica?.stop()
+})
+beforeEach(async () => {
+  now = Date.parse('2026-12-18T18:30:00.000Z')
+  store = new Store(client.db(randomUUID()))
+  await store.init()
+  app = instance()
+})
+
+function instance(overrides: { adminPassword?: string; sessionSecret?: string; secure?: boolean } = {}) {
+  return createApp({
+    databaseStatus: () => 'connected',
+    render: overrides.secure,
+    settings: {
+      store,
+      adminEmail,
+      sessionSecret,
+      adminPassword,
+      cronSecret,
+      clock,
+      secure: false,
+      webhookEnabled: true,
+      ...overrides,
+    },
+  })
+}
+
+it('requires both configured credentials and returns one generic error', async () => {
+  for (const fields of [
+    { password: adminPassword },
+    { email: adminEmail, password: 'wrong' },
+    { email: 'unlisted@example.test', password: adminPassword },
+    { email: [adminEmail], password: adminPassword },
+  ]) {
+    const denied = await request(app)
+      .post('/api/login')
+      .send(fields)
+      .expect(401, { error: 'Incorrect email or password.' })
+    expect(denied.headers['set-cookie']).toBeUndefined()
+  }
+  await request(app)
+    .post('/api/login')
+    .send({ email: '  ' + adminEmail.toUpperCase() + ' ', password: adminPassword })
+    .expect(200)
+})
+
+it('restores sessions on restart and invalidates them on rotation and logout', async () => {
+  const login = await request(app)
+    .post('/api/login')
+    .send({ email: adminEmail, password: adminPassword })
+    .expect(200, { ok: true })
+  const cookie = login.get('set-cookie')![0]!.split(';')[0]!
+  const check = (server: typeof app) => request(server).get('/api/admin/session').set('Cookie', cookie)
+  await check(instance()).expect(200)
+  await check(instance({ adminPassword: randomUUID() })).expect(401)
+  await check(instance({ sessionSecret: randomUUID() })).expect(401)
+  await request(app).post('/api/admin/logout').set('Cookie', cookie).send({}).expect(200)
+  await check(app).expect(401)
+})
+
+it('sets a secure host-only cookie behind the hosting proxy', async () => {
+  const response = await request(instance({ secure: true }))
+    .post('/api/login')
+    .set('X-Forwarded-Proto', 'https')
+    .send({ email: adminEmail, password: adminPassword })
+    .expect(200)
+  expect(response.get('set-cookie')![0]).toMatch(/^__Host-ld=.*Path=\/;.*HttpOnly; Secure; SameSite=Strict/)
+})
+
+it('applies the login quota separately from the public enquiry limit', async () => {
+  for (let i = 0; i < 10; i++) await request(app).post('/api/login').send({}).expect(401)
+  await request(app).post('/api/login').send({}).expect(429).expect('Retry-After', '900')
+  await post().expect(200)
+  now += 15 * 60000
+  await login()
+})
+
+it.each([
+  { email: 'no' },
+  { phone: '1234567890' },
+  { phone: '9876' },
+  { budget: 'invalid' },
+  { name: ' ' },
+  { message: '' },
+  { company: { invalid: true } },
+])('rejects invalid input %j', async (fields) => {
+  await post(fields).expect(400)
+  expect(await store.leads.countDocuments()).toBe(0)
+})
+it('silently skips the trap and counts rejected attempts against a rolling limit', async () => {
+  await post({ website: 'spam' }).expect(200)
+  expect(await store.leads.countDocuments()).toBe(0)
+  await post({ email: 'bad' }).expect(400)
+  for (let i = 0; i < 3; i++) await post().expect(200)
+  now += hour - 1000
+  await post().expect(429).expect('Retry-After', '1')
+  now += 1000
+  await post().expect(200)
+})
+it('admits five concurrent attempts, refuses the sixth and serializes duplicate inserts', async () => {
+  const results = await Promise.all(Array.from({ length: 6 }, () => post()))
+  expect(results.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 200, 429])
+  expect(await store.leads.countDocuments()).toBe(1)
+})
+it('isolates IP quotas', async () => {
+  for (let i = 0; i < 5; i++) expect(await store.throttle('first', clock(), hour, 5)).toBe(0)
+  expect(await store.throttle('first', clock(), hour, 5)).toBe(3600)
+  expect(await store.throttle('second', clock(), hour, 5)).toBe(0)
+})
+it.each([{ phone: '8999999999', email: '  ANITA@example.org ' }, { email: 'other@example.org' }])(
+  'updates only the matched lead, preserving status and history %j',
+  async (change) => {
+    await post().expect(200)
+    const first = await store.leads.findOne()
+    await store.change(first!._id, 'contacted', clock())
+    now += day - 1
+    await post({ ...change, company: 'Revised' }).expect(200)
+    expect(await store.leads.countDocuments()).toBe(1)
+    expect(await store.leads.findOne()).toMatchObject({
+      _id: first!._id,
+      company: 'Revised',
+      status: 'contacted',
+      history: [{ from: 'new', to: 'contacted' }],
+    })
+  },
+)
+it('uses the latest submission and starts a new lead at exactly 24 hours', async () => {
+  await post().expect(200)
+  now += 18 * hour
+  await post().expect(200)
+  now += 18 * hour
+  await post().expect(200)
+  expect(await store.leads.countDocuments()).toBe(1)
+  now += day
+  await post().expect(200)
+  expect(await store.leads.countDocuments()).toBe(2)
+})
+it('leaves conflicting contacts unchanged', async () => {
+  await post().expect(200)
+  await post({ email: 'test@example.org', phone: '9000000000' }).expect(200)
+  await post({ phone: '9000000000', name: 'Changed' }).expect(409)
+  expect(await store.leads.countDocuments({ name: 'Changed' })).toBe(0)
+})
+it('protects the admin endpoints, rejects cross-site requests and expires sessions', async () => {
+  await request(app).get('/api/admin/leads.csv').expect(401)
+  await request(app).post('/api/login').send({ password: {} }).expect(401)
+  const agent = await login()
+  await agent
+    .patch('/api/admin/leads/abc')
+    .set('Origin', 'https://other.test')
+    .send({ status: 'lost' })
+    .expect(403)
+  await agent.post('/api/admin/logout').send({}).expect(200)
+  await agent.get('/api/admin/leads').expect(401)
+  const second = await login()
+  now += 8 * hour
+  await second.get('/api/admin/leads').expect(401)
+})
+it('records only real transitions, retries after a restart and reuses the event ID', async () => {
+  await post().expect(200)
+  const lead = (await store.leads.findOne())!
+  const agent = await login()
+  const path = '/api/admin/leads/' + lead._id
+  for (let i = 0; i < 2; i++) await agent.patch(path).send({ status: 'qualified' }).expect(200)
+  expect((await store.leads.findOne())!.history).toEqual([{ from: 'new', to: 'qualified', at: clock() }])
+  expect(await store.events.countDocuments()).toBe(1)
+  const send = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValue(new Response())
+  const url = 'https://example.test/'
+  await deliver(store, url, clock(), send)
+  expect(await deliver(store, url, clock(), send)).toBe(false)
+  now += 60000
+  const reopened = new Store(client.db(store.leads.dbName))
+  await deliver(reopened, url, clock(), send)
+  expect(send).toHaveBeenCalledTimes(2)
+  const event = (await store.events.findOne())!
+  for (const [target, options] of send.mock.calls) {
+    expect(target).toBe(url)
+    expect(options).toMatchObject({
+      method: 'POST',
+      headers: { 'Idempotency-Key': event._id },
+      body: JSON.stringify(event.payload),
+    })
+  }
+  expect((await agent.get(path + '/delivery')).body.delivery).toMatchObject({ state: 'sent', attempts: 2 })
+})
+it('stops after three retries and keeps the qualification', async () => {
+  await post().expect(200)
+  const lead = (await store.leads.findOne())!
+  await store.change(lead._id, 'qualified', clock())
+  for (const delay of [0, 60, 300, 1800]) {
+    now += delay * 1000
+    await deliver(store, 'https://example.test/', clock(), async () => {
+      throw Error()
+    })
+  }
+  expect(await store.events.findOne()).toMatchObject({ state: 'failed', attempts: 4 })
+  expect((await store.leads.findOne())!.status).toBe('qualified')
+})
+it('reports yesterday in IST by current status and budget with zero buckets', async () => {
+  const report = () => request(app).get('/api/cron/daily').set('X-Cron-Secret', cronSecret)
+  await request(app).get('/api/cron/daily').expect(401)
+  expect((await report()).body.total).toBe(0)
+  await post().expect(200)
+  await store.change((await store.leads.findOne())!._id, 'lost', clock())
+  now += day
+  await post().expect(200)
+  const { body } = await report()
+  expect(body).toMatchObject({
+    date: '2026-12-19',
+    total: 1,
+    byStatus: { new: 0, contacted: 0, qualified: 0, lost: 1 },
+  })
+  expect(body.byBudget[contact.budget]).toBe(1)
+})
+it('combines filters and exports all matches beyond the visible page as safe CSV', async () => {
+  for (let i = 0; i < 14; i++) {
+    now += 1
+    await store.submit(
+      {
+        ...contact,
+        email: 'p' + i + '@example.org',
+        phone: String(9000000000 + i),
+        company: '=danger,"hey"',
+        budget: i ? contact.budget : budgets[0],
+      },
+      clock(),
+    )
+  }
+  const agent = await login()
+  const params = { q: 'anita', budget: contact.budget }
+  const { body } = await agent.get('/api/admin/leads').query(params).expect(200)
+  expect(body.total).toBe(13)
+  expect(body.leads).toHaveLength(12)
+  expect(body.leads[0].email).toBe('p13@example.org')
+  const { text } = await agent.get('/api/admin/leads.csv').query(params).expect(200)
+  expect(text).toContain('\'=danger,""hey""')
+  expect(text).toContain('p1@example.org')
+  expect(text).not.toContain('p0@example.org')
+})
+
+it('lets only signed-in staff see the report and queue counts without lead data or secrets', async () => {
+  await request(app).get('/api/admin/overview').expect(401)
+  await post().expect(200)
+  const first = (await store.leads.findOne())!
+  await store.change(first._id, 'qualified', clock())
+  now += day
+  const agent = await login()
+  const response = await agent.get('/api/admin/overview').expect(200)
+  expect(response.body).toMatchObject({
+    report: { total: 1, byStatus: { qualified: 1 } },
+    webhook: { enabled: true, pending: 1, failed: 0 },
+  })
+  for (const secret of [adminPassword, cronSecret, contact.name, contact.email])
+    expect(response.text).not.toContain(secret)
+  await agent.get('/api/cron/daily').expect(401)
+})
+
+it('retains messages and budgets from repeat enquiries without exposing them or notes externally', async () => {
+  await post().expect(200)
+  const lead = (await store.leads.findOne())!
+  const path = '/api/admin/leads/' + lead._id
+  const agent = await login()
+  now += hour
+  const text = 'Call first thing Monday'
+  await agent
+    .post(path + '/notes')
+    .send({ text: '  ' + text + ' ' })
+    .expect(201)
+  const at = clock().toISOString()
+  now += hour
+  await post({ message: 'Updated request', budget: budgets[4] }).expect(200)
+  await agent.patch(path).send({ status: 'qualified' }).expect(200)
+  const { body } = await agent.get(path + '/activity').expect(200)
+  expect(body).toEqual([
+    {
+      kind: 'revision',
+      at: clock().toISOString(),
+      previousBudget: contact.budget,
+      previousMessage: contact.message,
+    },
+    { kind: 'note', text, at },
+  ])
+  const csv = await agent.get('/api/admin/leads.csv').expect(200)
+  const event = (await store.events.findOne())!
+  for (const output of [csv.text, JSON.stringify(event.payload)]) {
+    expect(output).toContain('Updated request')
+    expect(output).not.toContain(contact.message)
+    expect(output).not.toContain(text)
+  }
+  expect(await store.leads.countDocuments()).toBe(1)
+})
+it('requires a session for activity and validates private notes without changing the duplicate window', async () => {
+  await post().expect(200)
+  const path = '/api/admin/leads/' + (await store.leads.findOne())!._id
+  await request(app)
+    .get(path + '/activity')
+    .expect(401)
+  await request(app)
+    .post(path + '/notes')
+    .send({ text: 'private' })
+    .expect(401)
+  const agent = await login()
+  for (const text of ['  ', 'x'.repeat(1001), {}])
+    await agent
+      .post(path + '/notes')
+      .send({ text })
+      .expect(400)
+  await agent.post('/api/admin/leads/missing/notes').send({ text: 'test' }).expect(404)
+  now += hour
+  await agent
+    .post(path + '/notes')
+    .send({ text: 'private' })
+    .expect(201)
+  now += day - hour
+  await post().expect(200)
+  expect(await store.leads.countDocuments()).toBe(2)
+  expect((await agent.get(path + '/activity')).status).toBe(401)
+})
+it('opens an IST report as a filtered inbox and CSV, including both midnight boundaries', async () => {
+  now -= 1
+  await post({ name: 'Yesterday' }).expect(200)
+  now += 1
+  await post({ name: 'Today', phone: '9999999999', email: 'today@example.org' }).expect(200)
+  const agent = await login()
+  const today = await agent.get('/api/admin/overview?period=today').expect(200)
+  expect(today.body.report).toMatchObject({ total: 1, date: '2026-12-19' })
+  const yesterday = await agent.get('/api/admin/overview').expect(200)
+  expect(yesterday.body.report).toMatchObject({ total: 1, date: '2026-12-18' })
+  const filters = { date: yesterday.body.report.date, status: 'new', budget: contact.budget }
+  const list = await agent.get('/api/admin/leads').query(filters).expect(200)
+  expect(list.body).toMatchObject({ total: 1, counts: { new: 1 }, leads: [{ name: 'Yesterday' }] })
+  const csv = await agent.get('/api/admin/leads.csv').query(filters).expect(200)
+  expect(csv.text).toContain('Yesterday')
+  expect(csv.text).not.toContain('Today')
+  await agent.get('/api/admin/leads?date=2026-02-31').expect(400)
+  await agent.get('/api/admin/overview?period=tomorrow').expect(400)
+  await request(app)
+    .get('/api/cron/daily?period=today')
+    .set('X-Cron-Secret', cronSecret)
+    .expect(200, yesterday.body.report)
+})
+
+it('serializes concurrent matches across separate API instances and records every accepted revision', async () => {
+  const other = instance()
+  const responses = await Promise.all(
+    Array.from({ length: 4 }, (_, i) =>
+      request(i % 2 ? other : app)
+        .post('/api/enquiries')
+        .send(contact),
+    ),
+  )
+  expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200])
+  expect(await store.leads.countDocuments()).toBe(1)
+  expect(await store.activity.countDocuments({ kind: 'revision' })).toBe(3)
+  await post().expect(200)
+  await request(other).post('/api/enquiries').send(contact).expect(429)
+})
+
+it('preserves one outbox event across concurrent qualifications and an abandoned delivery lease', async () => {
+  await post().expect(200)
+  const { _id } = (await store.leads.findOne())!
+  const second = new Store(client.db(store.leads.dbName))
+  await Promise.all([store.change(_id, 'qualified', clock()), second.change(_id, 'qualified', clock())])
+  expect(await store.events.countDocuments()).toBe(1)
+  const event = (await store.events.findOne())!
+  // Simulate the receiver accepting a POST just before the first worker dies.
+  await store.events.updateOne({ _id: event._id }, { $set: { nextAttempt: new Date(now + 30000) } })
+  const accepted = new Set([event._id])
+  const send = vi.fn<typeof fetch>(async (_url, init) => {
+    accepted.add(new Headers(init?.headers).get('Idempotency-Key')!)
+    return new Response(null, { status: 204 })
+  })
+  const sendNext = (db: Store) => deliver(db, 'https://example.test/', clock(), send)
+  expect(await sendNext(second)).toBe(false)
+  now += 30000
+  await Promise.all([sendNext(store), sendNext(second)])
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(accepted.size).toBe(1)
+  expect(await store.events.findOne()).toMatchObject({ _id: event._id, state: 'sent', attempts: 1 })
+})
+
+it('uses the same phone, text and status criteria for the page, counts and CSV', async () => {
+  await post().expect(200)
+  await post({ name: 'Anita Singh', email: 'a.singh@example.test', phone: '9890909090' }).expect(200)
+  const agent = await login()
+  const first = (await store.leads.findOne({ email: contact.email }))!
+  await store.change(first._id, 'qualified', clock())
+  for (const q of [contact.phone, '+91 ' + contact.phone, '12345', 'ANITA', 'a@exam']) {
+    const params = { q, status: 'qualified' }
+    const { body } = await agent.get('/api/admin/leads').query(params).expect(200)
+    expect(body).toMatchObject({
+      total: 1,
+      counts: { qualified: 1, new: q === 'ANITA' ? 1 : 0 },
+      leads: [{ _id: first._id }],
+    })
+    const csv = await agent.get('/api/admin/leads.csv').query(params).expect(200)
+    expect(csv.text).toContain(contact.phone)
+    expect(csv.text).not.toContain('9890909090')
+  }
+  const none = await agent.get('/api/admin/leads').query({ q: '[.*]' }).expect(200)
+  expect(none.body).toMatchObject({ total: 0, leads: [] })
+})
