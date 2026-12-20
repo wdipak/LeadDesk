@@ -67,16 +67,25 @@ I’d also give each person their own login so we can see who changed a lead. If
 
 ## With two more days
 
-I kept this version focused on one business and one inbox. My next goal would be to let a second business set up LeadDesk and start taking enquiries without a developer.
-
 ### Day one — Let a business set up its own inbox
 
-I’d give each business a private space and move Lekha into the first one. Owners could invite managers and sales staff, add a logo, choose budget ranges and preview their form on a phone. They could share a link or put the form on their website. Each lead would show which form and campaign brought them in.
+I’d make Lekha the first business on LeadDesk. A second business could sign up, invite staff, choose budget ranges and put a branded enquiry form on its website without asking me to edit the code.
 
-I’d send the same phone number to two businesses. Each should get its own lead. I’d update one lead and check that the other stays unchanged. Each team should only see its own records in searches, downloads and reports.
+I’d assign new leads to staff in turn. Each person would have a call list and a button to record the first call. Managers could reassign overdue calls and see how long people waited for a reply. When a lead moves to **Won** on the sales board, I’d credit the sale to the campaign that brought it in.
 
-### Day two — Follow a lead through to a sale
+I’d test this by submitting the same phone number to both businesses. Each should get its own lead. Changing one should leave the other untouched, including in searches, exports and reports.
 
-I’d let each team choose the stages on its sales board. Staff would take turns getting new leads and start each morning with a list of people to call. Managers could pass overdue calls to someone else, see how quickly the team replies and check which campaigns lead to sales.
+### Day two — Connect the inbox to an AI assistant
 
-When a lead changes hands, AI could sum up the earlier messages and draft a reply for the next person to review. I’d test this by handing over an overdue call, marking the lead **Won** and checking that the right campaign gets credit for exactly one sale.
+I’d build a small Model Context Protocol (MCP) server so a salesperson could ask Antigravity a question before starting work.
+
+> Which of my leads from yesterday have a budget of ₹10,000 or more and still need a first call?
+
+I’d use the TypeScript MCP SDK and start the server locally through Antigravity using `stdio`. I’d define two read-only tools and check their inputs with Zod.
+
+- `daily_summary` would reuse the dashboard’s report logic to count enquiries by status and budget.
+- `list_follow_ups` would filter by date, budget and call status, then return a short list with links to the leads.
+
+Both tools would call the LeadDesk API with a token tied to the salesperson’s account. The API would check which leads they can see, even if they ask the assistant for another team’s list. Phone numbers and private notes would stay in the dashboard.
+
+If there’s time, I’d let the assistant suggest a callback time. The salesperson would confirm it in LeadDesk. I’d test what happens if a teammate has already made the call while the suggestion was open. LeadDesk should show the update and skip the extra reminder.
