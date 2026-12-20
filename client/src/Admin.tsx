@@ -10,7 +10,7 @@ import {
   Mail,
   Inbox,
 } from 'lucide-react'
-import { api, ApiError, problem } from './api'
+import { api, get, ApiError, problem } from './api'
 import { Dashboard } from './Dashboard'
 import { SummaryButton } from './SummaryButton'
 import { OperationsButton } from './OperationsButton'
@@ -22,7 +22,7 @@ export function Admin() {
   useEffect(() => {
     document.title = 'LeadDesk'
     const abort = new AbortController()
-    api('/admin/session', 'GET', undefined, abort.signal)
+    get('/admin/session', abort.signal)
       .then(() => setState('signed-in'))
       .catch((e) => {
         if (abort.signal.aborted) return
@@ -54,7 +54,7 @@ export function Admin() {
   if (state === 'checking')
     return (
       <main className="center">
-        <LoaderCircle className="spin" aria-label="Checking session" />
+        <LoaderCircle className="spin" aria-label="Checking whether you’re signed in" />
       </main>
     )
   const brand = (
@@ -149,7 +149,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
   return (
     <form onSubmit={submit}>
       <h1>Welcome back</h1>
-      <p>Sign in to manage your Lekha enquiries.</p>
+      <p>Sign in to check your Lekha enquiries.</p>
       <label htmlFor="email">Email address</label>
       <div className="field">
         <Mail />

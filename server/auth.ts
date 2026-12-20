@@ -44,9 +44,12 @@ export function registerAuthentication(
   )
 
   // Enforce the same absolute lifetime even when requests touch the MongoDB session.
-  auth.serializeUser((_user, done) => done(null, { email: adminEmail, expiresAt: +clock() + maxAge }))
+  auth.serializeUser((_user, done) =>
+    done(null, { email: adminEmail, expiresAt: clock().getTime() + maxAge }),
+  )
   auth.deserializeUser((record: { email: string; expiresAt: number }, done) => {
-    if (record.email !== adminEmail || !(record.expiresAt > +clock())) return done(null, false)
+    const stillValid = record.email === adminEmail && record.expiresAt > clock().getTime()
+    if (!stillValid) return done(null, false)
     done(null, { email: adminEmail })
   })
 

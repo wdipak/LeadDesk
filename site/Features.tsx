@@ -12,22 +12,22 @@ import {
   ClipboardCheck,
 } from 'lucide-react'
 
-const work = [
+const businesses = [
   {
     name: 'Freelancers',
     title: 'From the first quote to the final payment',
     steps: [
-      'Send an estimate for your services.',
-      'Turn it into a GST invoice and record the advance.',
-      'Check the balance before following up with your client.',
+      'Send your client an estimate for the job.',
+      'Turn the estimate into a GST invoice and record any advance.',
+      'Check how much your client still owes you.',
     ],
   },
   {
     name: 'Contractors',
     title: 'Keep track of work on site',
     steps: [
-      'Quote for labour and materials.',
-      'Log purchases and travel expenses on site.',
+      'Send a quote for labour and materials.',
+      'Record what you spend on supplies and travel.',
       'Set a reminder for your next client visit.',
     ],
   },
@@ -35,36 +35,36 @@ const work = [
     name: 'Retailers',
     title: 'Keep the queue moving',
     steps: [
-      'Scan a barcode or add a one-time item.',
+      'Scan a barcode or type in an item.',
       'Split the payment and share the receipt.',
-      'Review the day’s sales and check for low stock.',
+      'See what sold today and what needs restocking.',
     ],
   },
   {
     name: 'Wholesalers',
     title: 'Know what’s left to deliver',
     steps: [
-      'Record a bulk order from a customer.',
-      'Create a delivery challan for each shipment.',
-      'Invoice delivered items and check what’s pending.',
+      'Enter a customer’s bulk order.',
+      'Make a delivery challan for each shipment.',
+      'Bill for what you delivered and check what’s left to send.',
     ],
   },
   {
     name: 'Manufacturers',
-    title: 'Follow materials through production',
+    title: 'Track what you use and what you make',
     steps: [
       'Record the raw materials you use.',
-      'Add the finished goods to your inventory.',
-      'Track transfers and stock at each location.',
+      'Add the items you make to your stock.',
+      'See how much stock you have at each location.',
     ],
   },
   {
     name: 'Pharmacies',
-    title: 'Check stock by batch and expiry',
+    title: 'Check medicines before you sell them',
     steps: [
-      'Enter batch numbers and expiry dates on purchases.',
-      'Review quantities by batch.',
-      'Block sales of expired batches with known expiry dates.',
+      'Enter the batch number and expiry date when stock arrives.',
+      'See how many packs are left in each batch.',
+      'Block sales once the date you entered has passed.',
     ],
   },
 ]
@@ -73,59 +73,60 @@ const features = [
   {
     icon: ReceiptText,
     title: 'Estimates and GST invoices',
-    text: 'Quote for products or services, then turn an accepted estimate into an invoice. Add your logo, signature and a UPI QR code for unpaid bills. Save a PDF or share it on WhatsApp.',
+    text: 'Turn a quote into a bill without typing it all again. Add your logo and signature. For unpaid bills, add a UPI QR code so customers can pay. Save the invoice as a PDF or send it on WhatsApp.',
   },
   {
     icon: FileSpreadsheet,
-    title: 'GST reports and GSTR-1 preparation',
-    text: 'Review GST by rate and state, check HSN and SAC codes, and share a month-end workbook with your accountant. Export supported domestic taxable sales to Excel or GST JSON. You file the return separately.',
+    title: 'Get ready for GSTR-1',
+    text: 'Check GST by rate and state, along with the codes for your goods (HSN) and services (SAC). Share the monthly report with your accountant. For supported taxable sales in India, you can export an Excel or GST JSON file. You file the return separately.',
   },
   {
     icon: Landmark,
-    title: 'Payments and bank reconciliation',
-    text: 'Record partial payments, track customer and supplier balances, and prepare WhatsApp reminders. Compare a bank statement with your books or paste a bank alert to review a payment before saving.',
+    title: 'Match payments to your bank statement',
+    text: 'See who owes you money and what you owe suppliers. Record part payments and prepare WhatsApp reminders. Compare your records with your bank statement, or paste a bank alert and check the details before saving.',
   },
   {
     icon: ScanLine,
     title: 'Bill scanning and expenses',
-    text: 'Read printed English supplier bills from photos or PDFs on your phone, even offline. Turn receipts, screenshots or pasted messages into expense entries and check the details before saving.',
+    text: 'Take a photo of a supplier’s bill or open a PDF. Lekha can read printed bills in English, even offline. You can also add expenses from receipts, screenshots or messages. Check the details before saving.',
   },
   {
     icon: ChartColumn,
     title: 'Cash flow, profit and loss',
-    text: 'See money coming in and going out, review your balance sheet and check estimated profit by invoice, item or customer. Choose a day, month, financial year or custom period.',
+    text: 'See what came in, what you spent and how much you earned. Check your balance sheet or see estimated profit for each invoice, item or customer. Choose any date range.',
   },
   {
     icon: Boxes,
-    title: 'Inventory and production',
-    text: 'Find low stock, trace items by serial number or batch and check expiry dates. See what moved between locations and which materials went into finished goods.',
+    title: 'Stock and production',
+    text: 'See what’s running low and check expiry dates. Find items by batch or serial number. Check where your stock went and which materials you used to make each product.',
   },
   {
     icon: PackageOpen,
     title: 'Orders, deliveries and returns',
-    text: 'Track customer and purchase orders, create delivery challans and check outstanding quantities. Record a full or partial return against the original bill.',
+    text: 'Track orders from customers and orders you placed with suppliers. Create delivery challans and see what’s left to deliver. Use the original bill to record a return, even if it’s just one item.',
   },
   {
     icon: ClipboardCheck,
     title: 'Repeat work and follow-ups',
-    text: 'Keep leads, visits and service reminders together. Review upcoming bills or expenses on a weekly, monthly, quarterly or yearly schedule.',
+    text: 'Keep track of enquiries, visits and service reminders. See which bills and expenses come up every week, month, quarter or year.',
   },
   {
     icon: HardDrive,
-    title: 'Separate businesses and backups',
-    text: 'Switch between businesses on one phone, each with its own contacts, items and accounts. Bring lists in from Excel or CSV and set up automatic encrypted backups in a folder you choose.',
+    title: 'Manage more than one business',
+    text: 'Keep each business’s contacts, stock and accounts separate on the same phone. Import lists from Excel or CSV. Choose a folder and let Lekha save encrypted backups automatically.',
   },
 ]
 
 export function Features() {
-  const [selected, setSelected] = useState(work[0]!)
+  const [selected, setSelected] = useState(businesses[0])
+  if (!selected) return null
   return (
     <section id="features" aria-labelledby="feature-title">
       <div className="wrap content">
         <div className="audience">
           <h2 id="feature-title">How do you work?</h2>
           <div className="choices" role="group" aria-label="Explore Lekha by business type">
-            {work.map((item) => (
+            {businesses.map((item) => (
               <button key={item.name} aria-pressed={item === selected} onClick={() => setSelected(item)}>
                 {item.name}
               </button>

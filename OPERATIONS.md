@@ -1,30 +1,36 @@
 # LeadDesk operations
 
-Sign in to the [inbox](https://leaddesk-swdz.onrender.com/admin) and open **Operations**. It checks the database, delivery service and report history every 30 seconds while open. **Refresh** checks immediately. On phones, **Summary** opens the daily report and **CSV** exports the filtered list.
+Sign in to the [dashboard](https://leaddesk-swdz.onrender.com/admin). Open **Operations** to see whether the database and delivery service are working. The panel checks again every 30 seconds while it’s open. Use **Refresh** to check now.
 
-## Find an enquiry
+## I can’t find an enquiry
 
-The [Lekha form](https://lekha-7qd.pages.dev/#enquiry) sends each enquiry to LeadDesk. Select **Inbox** to clear filters, refresh the list and search by email or phone. A match within 24 hours updates the same lead. It keeps its original position in the inbox. Open **Activity → Previous enquiry** for the earlier message and budget.
+Select **Inbox** to clear the filters. Refresh the list and search by email or phone. If someone uses the same email or phone within 24 hours, their new message replaces the one on the lead. The lead stays in its original place in the inbox. Open **Activity → Previous enquiry** to read the earlier message.
 
-## Check a qualification
+## Did the qualified lead go through?
 
-Changing a lead to **Qualified** automatically sends its details to the configured destination. The hosted version records the receipt in LeadDesk itself. It sends no customer message. Open the lead and look under **Qualification webhook**.
+When you mark a lead **Qualified**, LeadDesk sends its details to the address set up by your admin. The hosted version sends the details back to LeadDesk and records a receipt. The customer doesn’t get a message.
+
+Open the lead and look under **Qualification webhook**.
 
 | What you see | What to do |
 | --- | --- |
-| Delivered | The destination accepted the delivery. If an external tool is missing the record, ask its owner to check it. |
-| Queued or Retry scheduled | Leave the status alone. After a failure, LeadDesk waits 1 minute, then 5 minutes, then 30 minutes between attempts. A sleeping service catches up when it wakes. |
-| Destination not configured or Setup needed | Ask the operator to check the delivery address. Queued deliveries resume when enabled. |
-| Failed after all attempts | Open **Operations → Recent failures**. Expand a failure to see the delivery ID, times and results. For the latest delivery on a specific lead, open that lead and choose **View 4 attempts**. |
+| Delivered | The receiving service accepted the details. If you can’t find them there, ask its owner to check the time shown on the lead. |
+| Queued or Retry scheduled | Leave the status alone. After a failed try, LeadDesk waits 1 minute, then 5 minutes, then 30 minutes between tries. If the server goes to sleep, it catches up when it wakes. |
+| No webhook address yet or Setup needed | Ask your admin to check the address. LeadDesk will send waiting deliveries once the address is set up. |
+| Failed after all attempts | Open **Operations → Recent failures**. Select a delivery to see its ID, times and results. You can also open the lead and select **View 4 attempts**. |
 
-**Recent failures** shows the last three failures. For **Access denied**, ask the operator to check the receiving account’s permissions. For a connection or service error, ask them to check the receiving service. Share the ID and time privately so they can check whether the delivery arrived. Changing away from **Qualified** and back sends a new delivery and can create duplicates.
+**Recent failures** shows the last three failed deliveries. For **Access denied**, ask your admin to check whether LeadDesk has permission to send. For a connection error, ask them to check whether the receiving service is online.
 
-## Check yesterday’s report
+Check whether the details arrived before trying again. Changing the status away from **Qualified** and back sends a new delivery. The receiver could get the same lead twice.
 
-Open **Daily summary → Yesterday**. It counts each lead first received between two midnights in India, using its current status and budget. Choose a nonzero count to see the leads behind it. Zero is valid. **Copy summary** copies only the date and totals. If the browser blocks copying, select the displayed text and copy it manually.
+## How do I check yesterday’s numbers?
 
-**Operations → Daily report** shows the last time a reporting tool successfully requested yesterday’s totals. Opening the dashboard summary leaves that time unchanged. If an expected report is missing, check the totals in **Daily summary → Yesterday** and share the last request time with the operator. Ask them to check the reporting tool and retry the request.
+Open **Daily summary → Yesterday**. On a phone, choose **Summary**. You’ll see leads that first came in yesterday, from midnight to midnight in India. The totals use each lead’s current status and budget. For example, if you qualified a lead today that arrived yesterday, it counts as **Qualified** in yesterday’s report.
 
-## If the site stops responding
+Select any count above zero to see the leads behind it. **Copy summary** copies the date and totals without customer details. If copying is blocked, select the text and copy it yourself.
 
-After a monitoring alert or an unavailable status, retry once after a minute. If it still fails, tell the operator the time, action and visible error. Keep customer details, passwords and secret links out of the team channel.
+**Operations → Daily report** shows the last time a reporting tool asked for a report and got a result. Viewing the dashboard doesn’t change that time. If a report is missing, give your admin the last request time and ask them to check the reporting tool.
+
+## The site won’t open
+
+Try again in a minute. If it still fails, tell your admin when it happened, what you tried and what the error said. Keep passwords, private links and customer details out of shared messages.

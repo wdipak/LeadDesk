@@ -1,14 +1,14 @@
 # LeadDesk
 
-LeadDesk collects enquiries from the Lekha website in a private inbox. Search by name, email or phone, filter by budget and status, add notes, and export matching leads as CSV.
+When someone fills in the form on the Lekha website, their message goes to a private inbox. You can see who got in touch, what they need and when you last followed up.
 
-[Enquiry form](https://lekha-7qd.pages.dev/#enquiry) · [Admin dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Benchmarks](BENCHMARKS.md)
+[Enquiry form](https://lekha-7qd.pages.dev/#enquiry) · [Admin dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Speed tests](BENCHMARKS.md)
 
-The primary repository is on [GitLab](https://gitlab.com/wdipak/leaddesk). Render deploys from its `main` branch. The [GitHub copy](https://github.com/wdipak/LeadDesk) shares the same commit history.
+[GitLab](https://gitlab.com/wdipak/leaddesk) is the main repository. Render runs the app from its `main` branch. There’s also a [private copy on GitHub](https://github.com/wdipak/LeadDesk).
 
-## Run locally
+## Run it on your computer
 
-Use Node.js 24 and npm. If you cloned from GitHub, start with `npm ci` in the project folder. The first run downloads MongoDB and starts a local replica set.
+Install Node.js 24 and npm. If you already have the code, open the project folder and start with `npm ci`.
 
 ```sh
 git clone https://gitlab.com/wdipak/leaddesk.git
@@ -17,35 +17,43 @@ npm ci
 npm run dev
 ```
 
-Open the [enquiry form](http://localhost:5174/#enquiry) and [dashboard](http://localhost:5173/admin). Sign in with the credentials generated in `.local/dev.env`. Local data persists in `.local/mongodb`.
+The first run downloads MongoDB and sets up a local database. Keep the terminal open while you use the app.
 
-Run `npm test` to check validation, duplicate handling, rate limits, authentication, exports, webhook retries and daily reports against a temporary database.
+1. Open the [local form](http://localhost:5174/#enquiry) and send a test enquiry.
+2. Open the [local inbox](http://localhost:5173/admin). Use the email and password in `.local/dev.env`. LeadDesk creates this file for you.
+3. Send another message with the same email or phone. Refresh the inbox and look under **Activity → Previous enquiry** to see the first message.
+
+Press Ctrl+C to stop the app. Your local data stays in `.local/mongodb`. Run `npm test` to check the app with a separate, temporary database.
 
 ## How it works
 
-- **Enquiries** — The [React form](site/EnquiryForm.tsx) and [Express API](server/routes.ts) share [validation rules](shared/leads.ts). A honeypot catches bots. Each IP gets five submission attempts per rolling hour.
-- **Duplicates** — If the email or phone matches an enquiry from the past 24 hours, [LeadDesk updates the lead](server/store.ts) and keeps the previous message and budget. If the two identifiers match different leads, the API returns `409` and leaves both unchanged.
-- **Inbox** — A single administrator signs in with an eight-hour session stored in MongoDB. The [inbox and CSV export](server/inbox.ts) share filters. The inbox shows the newest leads first and records each status change with a timestamp.
-- **Qualification** — Moving a lead to **Qualified** queues a JSON POST to `WEBHOOK_URL`. The [worker](server/delivery.ts) retries after 1, 5 and 30 minutes using the same event ID. The hosted app sends these events to its own receiver. Local events stay queued until a destination is configured.
-- **Daily report** — [`GET /api/cron/daily`](server/operations.ts) requires the `X-Cron-Secret` header. On request, it counts leads first received yesterday in India, grouped by current status and budget. **Operations** shows the last successful request and recent delivery failures.
+**Sending an enquiry.** The [React form](site/EnquiryForm.tsx) and [Express server](server/routes.ts) both [check all six fields](shared/leads.ts). If a bot fills in the hidden field, LeadDesk skips the enquiry. Each IP address gets five attempts in any 60 minutes.
 
-## Configuration
+**Repeat messages.** If the email or phone matches a lead from the past 24 hours, [LeadDesk updates that lead](server/store.ts) and saves the earlier message and budget. The 24 hours start again with each enquiry. If the email matches one lead and the phone matches another, both stay unchanged.
 
-Local development works without an environment file. To override defaults, copy [.env.example](.env.example) to `.env.local`. For production, set the variables on the host or use a private `.env` file.
+**Managing leads.** One admin can sign in for eight hours. The [inbox](server/inbox.ts) shows the newest leads first. Search by name, email or phone, then filter by budget or status. **Export CSV** downloads every matching lead, including those on later pages. Each lead has private notes and a record of when its status changed.
 
-| Variable | Purpose |
+**Marking a lead as Qualified.** LeadDesk automatically sends the lead’s details to `WEBHOOK_URL` as a JSON message. This is called a webhook. If delivery fails, the [delivery service](server/delivery.ts) waits 1 minute, then 5 minutes, then 30 minutes between tries. It reuses the delivery ID so the receiver can spot a repeat. The hosted app records the receipt itself.
+
+**Yesterday’s totals.** A reporting tool can call [`GET /api/cron/daily`](server/operations.ts) with the `X-Cron-Secret` header. LeadDesk counts each lead first received yesterday in India, grouped by its current status and budget. The report runs when requested. See [Operations](OPERATIONS.md) for help with reports and deliveries.
+
+## Settings
+
+You can run the app locally without changing any settings. To use your own values, copy [.env.example](.env.example) to `.env.local`. For a live site, set these values on the host or in a private `.env` file. Keep passwords and secrets out of Git.
+
+| Variable | What to enter |
 | --- | --- |
-| `MONGODB_URI` | MongoDB connection string with a database name. Transactions require a replica set or sharded cluster. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Dashboard sign-in credentials. |
-| `SESSION_SECRET` | Random signing secret of at least 32 characters. |
-| `CRON_SECRET` | Secret sent in the daily report header. Use distinct values for the password and both secrets. |
-| `WEBHOOK_URL` | HTTPS destination for qualified leads. Development also accepts HTTP on localhost. |
-| `WEBHOOK_SECRET` | Separate secret for the built-in Render receiver. The blueprint generates it automatically. |
-| `PORT`, `NODE_ENV` | The API defaults to port 3000. The development launcher sets development mode. |
+| `MONGODB_URI` | A MongoDB connection string that includes the database name. Use a replica set or sharded cluster so related changes can be saved together. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The email and password for the dashboard. |
+| `SESSION_SECRET` | A random value of at least 32 characters. LeadDesk uses it to check that the sign-in cookie hasn’t been changed. |
+| `CRON_SECRET` | The value the reporting tool sends in `X-Cron-Secret`. Use a different value from the password and session secret. |
+| `WEBHOOK_URL` | The HTTPS address that receives qualified leads. Locally you can use HTTP on localhost or leave this blank to keep deliveries waiting. |
+| `WEBHOOK_SECRET` | A separate secret for the built-in receiver. Render creates it for you. |
+| `PORT`, `NODE_ENV` | The server uses port 3000 by default. `npm run dev` sets the app to development mode. |
 
-## Deployment
+## How the live site runs
 
-Run `npm run build` to type-check and build the app. [Render](render.yaml) runs `npm start` to serve the dashboard and API over HTTPS. When Render sets `RENDER=true`, LeadDesk uses `RENDER_EXTERNAL_URL` to resolve `/api/webhooks/qualified`. Cloudflare Pages serves the public form from `dist/pages`.
+`npm run build` checks the TypeScript code and builds both sites. [Render](render.yaml) runs `npm start` for the dashboard and API. On Render, LeadDesk uses `RENDER_EXTERNAL_URL` to turn `/api/webhooks/qualified` into a full address. Cloudflare Pages serves the public form from `dist/pages`.
 
 ## Scaling to 50,000 leads a day and 20 staff
 
@@ -59,16 +67,16 @@ I’d also give each person their own login so we can see who changed a lead. If
 
 ## With two more days
 
-I kept this release focused on one business and one inbox. My two-day goal would be for a second business to set up LeadDesk, publish a form and run its sales pipeline without a developer.
+I kept this version focused on one business and one inbox. My next goal would be to let a second business set up LeadDesk and start taking enquiries without a developer.
 
-### Day one — Let a business onboard itself
+### Day one — Let a business set up its own inbox
 
-I’d give each business a private workspace, migrate Lekha into the first one and let owners invite managers and sales reps. Owners could brand a form, choose budget ranges, preview it on mobile and publish it as a hosted link or website embed. Each enquiry would carry the form and campaign it came from.
+I’d give each business a private space and move Lekha into the first one. Owners could invite managers and sales staff, add a logo, choose budget ranges and preview their form on a phone. They could share a link or put the form on their website. Each lead would show which form and campaign brought them in.
 
-I’d test isolation by submitting the same phone number to two businesses. Each should get its own lead. A repeat enquiry should update only the right workspace, and neither team should see the other’s records in search, exports or reports.
+I’d send the same phone number to two businesses. Each should get its own lead. I’d update one lead and check that the other stays unchanged. Each team should only see its own records in searches, downloads and reports.
 
-### Day two — Take a lead from first contact to a sale
+### Day two — Follow a lead through to a sale
 
-I’d add a pipeline board with configurable stages and distribute new leads among reps in rotation. Each rep would start the day with a list of callbacks due. Managers could reassign overdue leads and compare response times and conversion rates by campaign.
+I’d let each team choose the stages on its sales board. Staff would take turns getting new leads and start each morning with a list of people to call. Managers could pass overdue calls to someone else, see how quickly the team replies and check which campaigns lead to sales.
 
-For handoffs, I’d use AI to summarize the enquiry history and draft a reply for the next rep to review. I’d test the full flow by reassigning an overdue lead, marking it **Won** after the follow-up and checking that the right campaign gets credit for exactly one sale.
+When a lead changes hands, AI could sum up the earlier messages and draft a reply for the next person to review. I’d test this by handing over an overdue call, marking the lead **Won** and checking that the right campaign gets credit for exactly one sale.

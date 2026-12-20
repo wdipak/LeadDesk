@@ -2,7 +2,7 @@ import { Panel } from './Panel'
 import { useEffect, useState } from 'react'
 import { ArrowRight, ChartColumn, Copy, Check, ChevronRight, LoaderCircle } from 'lucide-react'
 import { budgets, statuses, type Overview, type Status } from '../../shared/leads'
-import { api } from './api'
+import { get } from './api'
 import { reportDate, summaryText } from './format'
 
 type Period = 'yesterday' | 'today'
@@ -13,16 +13,16 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
   const [data, setData] = useState<Overview>()
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  function choose(p: Period) {
-    if (period === p) return
+  function choose(day: Period) {
+    if (period === day) return
     setError('')
     setData(undefined)
-    setPeriod(p)
+    setPeriod(day)
   }
   useEffect(() => {
     if (!period) return
     const request = new AbortController()
-    api<Overview>('/admin/overview?period=' + period, 'GET', undefined, request.signal)
+    get<Overview>('/admin/overview?period=' + period, request.signal)
       .then((result) => {
         if (!request.signal.aborted) setData(result)
       })
@@ -46,7 +46,7 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
               </button>
             ))}
           </div>
-          {error ? (
+          {error && (
             <div className="notice" role="alert">
               {error}{' '}
               <button
@@ -58,11 +58,13 @@ export function SummaryButton({ fail, view }: { fail: (error: unknown) => string
                 Try again
               </button>
             </div>
-          ) : !data ? (
+          )}
+          {!error && !data && (
             <div className="empty" role="status">
               <LoaderCircle className="spin" /> Loading summary…
             </div>
-          ) : (
+          )}
+          {data && (
             <Report
               {...data}
               period={period}
@@ -151,17 +153,15 @@ function Report({ report, webhook, period, view }: Overview & { period: Period; 
           ))}
         </>
       ) : (
-        <p className="empty-report">
-          No new leads were received {period}. Switch days to check the other report.
-        </p>
+        <p className="empty-report">No enquiries came in {period}. Choose the other day to see its totals.</p>
       )}
       <section className="delivery">
-        <b>Qualification webhook · {webhook.enabled ? 'Configured' : 'Not configured'}</b>
+        <b>Qualification webhook · {webhook.enabled ? 'On' : 'Not set up'}</b>
         <p>
           All dates · {webhook.pending} pending · {webhook.failed} failed
         </p>
-        {!webhook.enabled && <p>Ask your operator to configure the webhook destination.</p>}
-        {webhook.failed > 0 && <p>Open Operations to check the most recent failures.</p>}
+        {!webhook.enabled && <p>Ask your admin to add a webhook address.</p>}
+        {webhook.failed > 0 && <p>Open Operations to see which deliveries failed.</p>}
       </section>
     </>
   )

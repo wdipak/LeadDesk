@@ -1,6 +1,6 @@
 import MongoStore from 'connect-mongo'
 import { createHash, randomUUID } from 'node:crypto'
-import { MongoServerError, type Db, type Filter } from 'mongodb'
+import { MongoServerError, type ClientSession, type Db, type Filter } from 'mongodb'
 import {
   budgets,
   statuses,
@@ -11,14 +11,26 @@ import {
   type Status,
 } from '../shared/leads.js'
 
-export const hour = 3600000
+export const hour = 60 * 60 * 1000
 export const day = 24 * hour
-const istOffset = 330 * 60000
+// India is always 5 hours and 30 minutes ahead of UTC.
+const istOffset = 5.5 * hour
+
+function indiaDate(now: Date, period: 'today' | 'yesterday') {
+  const timeToSubtract = period === 'yesterday' ? day : 0
+  const localTime = now.getTime() + istOffset - timeToSubtract
+  return new Date(localTime).toISOString().slice(0, 10)
+}
+
 function dateRange(date: string) {
   const start = new Date(date + 'T00:00:00+05:30')
-  return { $gte: start, $lt: new Date(+start + day) }
+  return { $gte: start, $lt: new Date(start.getTime() + day) }
 }
-export const hash = (text: string) => createHash('sha256').update(text).digest('hex')
+
+export function hash(text: string) {
+  return createHash('sha256').update(text).digest('hex')
+}
+
 type ActivityRecord = Activity<Date> & { leadId: string }
 export type RecordLead = Lead<Date>
 interface Expiring {
@@ -39,6 +51,9 @@ export class Store {
   reports
   private limits
   private locks
+  // Stop sharing old inbox counts when this server saves a change.
+  revision = 0
+
   constructor(private db: Db) {
     this.leads = db.collection<RecordLead>('lekha_leads')
     this.activity = db.collection<ActivityRecord>('lekha_activity')
@@ -47,6 +62,7 @@ export class Store {
     this.limits = db.collection<Expiring & { hits: Date[] }>('lekha_limits')
     this.locks = db.collection<Expiring>('lekha_contactLocks')
   }
+
   sessionStore() {
     return MongoStore.create({
       client: this.db.client,
@@ -57,6 +73,7 @@ export class Store {
       touchAfter: 8 * 60 * 60,
     })
   }
+
   async init() {
     await Promise.all([
       ...[this.db.collection('lekha_sessions'), this.limits, this.locks].map((c) =>
@@ -76,94 +93,110 @@ export class Store {
   }
 
   async throttle(key: string, now: Date, windowMs: number, max: number) {
-    // Return the previous window atomically. Rejected attempts never extend it.
-    const cutoff = new Date(+now - windowMs)
+    const cutoff = new Date(now.getTime() - windowMs)
+    const expires = new Date(now.getTime() + windowMs)
+    const recentHits = {
+      $filter: { input: { $ifNull: ['$hits', []] }, as: 'hit', cond: { $gt: ['$$hit', cutoff] } },
+    }
+    const hasRoom = { $lt: [{ $size: '$hits' }, max] }
+
+    // MongoDB drops old hits and checks the limit in one write, even across servers.
+    // A blocked request must not make the caller wait longer.
     const previous = await this.limits.findOneAndUpdate(
       { _id: hash(key) },
       [
+        { $set: { hits: recentHits } },
         {
           $set: {
-            hits: { $filter: { input: { $ifNull: ['$hits', []] }, cond: { $gt: ['$$this', cutoff] } } },
-          },
-        },
-        {
-          $set: {
-            hits: {
-              $cond: [{ $lt: [{ $size: '$hits' }, max] }, { $concatArrays: ['$hits', [now]] }, '$hits'],
-            },
-            expires: { $cond: [{ $lt: [{ $size: '$hits' }, max] }, new Date(+now + windowMs), '$expires'] },
+            hits: { $cond: [hasRoom, { $concatArrays: ['$hits', [now]] }, '$hits'] },
+            expires: { $cond: [hasRoom, expires, '$expires'] },
           },
         },
       ],
       { upsert: true, returnDocument: 'before' },
     )
-    const recent = previous?.hits.filter((h) => h > cutoff) || []
-    return recent.length < max ? 0 : Math.ceil((Math.min(...recent.map(Number)) - +cutoff) / 1000)
+    if (!previous) return 0
+    const recent = previous.hits.filter((hit) => hit > cutoff)
+    if (recent.length < max) return 0
+
+    const firstHit = Math.min(...recent.map((hit) => hit.getTime()))
+    const waitMs = firstHit + windowMs - now.getTime()
+    return Math.ceil(waitMs / 1000)
   }
 
-  // Invalidate any in-flight tab totals when a write commits on this instance.
-  revision = 0
-
   async submit(contact: Contact, now: Date) {
-    // Both identifiers serialize concurrent writers, even when no lead exists yet.
-    const locks = [hash('email:' + contact.email), hash('phone:' + contact.phone)].sort()
-    for (let attempt = 0; ; attempt++) {
+    const maxRetries = 3
+    let retries = 0
+    while (true) {
       try {
         const result = await this.db.client.withSession((session) =>
-          session.withTransaction(async () => {
-            for (const _id of locks) {
-              await this.locks.updateOne(
-                { _id },
-                { $set: { expires: new Date(+now + day), nonce: randomUUID() } },
-                { upsert: true, session },
-              )
-            }
-            const matches = await this.leads
-              .find(
-                {
-                  updatedAt: { $gt: new Date(+now - day) },
-                  $or: [{ email: contact.email }, { phone: contact.phone }],
-                },
-                { session },
-              )
-              .limit(2)
-              .toArray()
-            if (matches.length > 1) return 'conflict'
-            const match = matches[0]
-            if (match) {
-              await this.activity.insertOne(
-                {
-                  leadId: match._id,
-                  at: now,
-                  kind: 'revision',
-                  previousMessage: match.message,
-                  previousBudget: match.budget,
-                },
-                { session },
-              )
-              await this.leads.updateOne(
-                { _id: match._id },
-                { $set: contact, $max: { updatedAt: now } },
-                { session },
-              )
-            } else {
-              await this.leads.insertOne(
-                { _id: randomUUID(), ...contact, createdAt: now, updatedAt: now, status: 'new', history: [] },
-                { session },
-              )
-            }
-            return 'accepted'
-          }),
+          session.withTransaction(() => this.saveEnquiry(contact, now, session)),
         )
         this.revision++
         return result
       } catch (error) {
-        // Two first-time upserts can race on the unique lock key.
-        if (!(error instanceof MongoServerError && error.code === 11000 && attempt < 3)) throw error
+        // Two requests can try to create the same contact lock at the same time.
+        const duplicateKey = error instanceof MongoServerError && error.code === 11000
+        if (!duplicateKey || retries >= maxRetries) throw error
+        retries++
       }
     }
   }
 
+  private async saveEnquiry(
+    contact: Contact,
+    now: Date,
+    session: ClientSession,
+  ): Promise<'conflict' | 'accepted'> {
+    // Lock both identifiers in a consistent order before looking for a match.
+    const locks = [hash('email:' + contact.email), hash('phone:' + contact.phone)].sort()
+    const expires = new Date(now.getTime() + day)
+    for (const lockId of locks) {
+      await this.locks.updateOne(
+        { _id: lockId },
+        { $set: { expires, nonce: randomUUID() } },
+        { upsert: true, session },
+      )
+    }
+
+    // Two different leads may match the email and phone. Never merge them.
+    const cutoff = new Date(now.getTime() - day)
+    const matches = await this.leads
+      .find(
+        {
+          updatedAt: { $gt: cutoff },
+          $or: [{ email: contact.email }, { phone: contact.phone }],
+        },
+        { session },
+      )
+      .limit(2)
+      .toArray()
+    if (matches.length > 1) return 'conflict'
+
+    const lead = matches[0]
+    if (!lead) {
+      await this.leads.insertOne(
+        { _id: randomUUID(), ...contact, createdAt: now, updatedAt: now, status: 'new', history: [] },
+        { session },
+      )
+      return 'accepted'
+    }
+
+    await this.activity.insertOne(
+      {
+        leadId: lead._id,
+        at: now,
+        kind: 'revision',
+        previousMessage: lead.message,
+        previousBudget: lead.budget,
+      },
+      { session },
+    )
+    await this.leads.updateOne({ _id: lead._id }, { $set: contact, $max: { updatedAt: now } }, { session })
+    return 'accepted'
+  }
+
+  // Save the status and its webhook together so a restart cannot lose the delivery.
   async change(_id: string, to: Status, now: Date) {
     const result = await this.db.client.withSession((session) =>
       session.withTransaction(async () => {
@@ -200,7 +233,7 @@ export class Store {
   }
 
   async summary(now: Date, period: 'today' | 'yesterday' = 'yesterday') {
-    const date = new Date(+now + istOffset - (period === 'today' ? 0 : day)).toISOString().slice(0, 10)
+    const date = indiaDate(now, period)
     const byStatus = emptyCounts(statuses)
     const byBudget = emptyCounts(budgets)
     const rows = this.leads.aggregate<{ _id: Pick<RecordLead, 'status' | 'budget'>; n: number }>([
@@ -224,15 +257,20 @@ export class Store {
 }
 
 export function emptyCounts<T extends string>(keys: readonly T[]) {
-  return Object.fromEntries(keys.map((k) => [k, 0])) as Record<T, number>
+  const counts = {} as Record<T, number>
+  for (const key of keys) counts[key] = 0
+  return counts
 }
 export function search(q?: string, budget?: Contact['budget'], date?: string): Filter<RecordLead> {
   const filter: Filter<RecordLead> = {}
   if (date) filter.createdAt = dateRange(date)
   if (budget) filter.budget = budget
+  if (!q) return filter
+
   // A complete mobile number is an exact phone lookup. Short fragments remain literal searches.
-  if (q && /^(?:\+91[ -]?)?[6-9]\d{9}$/.test(q)) filter.phone = q.slice(-10)
-  else if (q) {
+  if (/^(?:\+91[ -]?)?[6-9]\d{9}$/.test(q)) {
+    filter.phone = q.slice(-10)
+  } else {
     const literal = new RegExp(RegExp.escape(q), 'i')
     filter.$or = [{ name: literal }, { email: literal }, { phone: literal }]
   }

@@ -12,13 +12,13 @@ const scenes = [
     src: '/stock.webp',
     label: 'Track stock',
     icon: Boxes,
-    alt: 'Shopkeeper checking inventory by the shelves',
+    alt: 'Shopkeeper checking stock on the shelves',
   },
   {
     src: '/dues.webp',
     label: 'Track dues',
     icon: BookOpen,
-    alt: 'Shopkeeper reviewing customer balances at the counter',
+    alt: 'Shopkeeper checking what customers owe',
   },
 ]
 
@@ -26,6 +26,12 @@ export function ShopGallery() {
   const [current, setCurrent] = useState(0)
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [ready, setReady] = useState(false)
+
+  function checkImages(container: HTMLElement | null) {
+    if (!container) return
+    const images = Array.from(container.querySelectorAll('img'))
+    if (images.every((image) => image.naturalWidth > 0)) setReady(true)
+  }
 
   useEffect(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -56,10 +62,7 @@ export function ShopGallery() {
             height="1200"
             aria-hidden={index !== current}
             fetchPriority={index === 0 ? 'high' : 'low'}
-            onLoad={(event) => {
-              const images = event.currentTarget.parentElement!.querySelectorAll('img')
-              if (Array.from(images).every((image) => image.naturalWidth > 0)) setReady(true)
-            }}
+            onLoad={(event) => checkImages(event.currentTarget.parentElement)}
           />
         ))}
       </div>
@@ -78,7 +81,7 @@ export function ShopGallery() {
             <button
               key={label}
               aria-pressed={index === current}
-              aria-label={'Show illustration ' + (index + 1) + ' of 3, ' + label}
+              aria-label={'Show illustration ' + (index + 1) + ' of ' + scenes.length + ', ' + label}
               onClick={() => {
                 setCurrent(index)
                 setPaused(true)

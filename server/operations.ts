@@ -18,9 +18,10 @@ export function registerDailyReport(
   { store, cronSecret }: OperationsSettings,
   clock: () => Date,
 ) {
+  const expectedSecret = Buffer.from(hash(cronSecret))
   router.get('/cron/daily', async (req, res) => {
     const secret = req.get('x-cron-secret')
-    if (!secret || !timingSafeEqual(Buffer.from(hash(secret)), Buffer.from(hash(cronSecret)))) {
+    if (!secret || !timingSafeEqual(Buffer.from(hash(secret)), expectedSecret)) {
       return res.status(401).json({ error: 'Unauthorized' })
     }
     const report = await store.summary(clock())
@@ -52,15 +53,14 @@ export function registerOperations(
   })
 
   router.get('/admin/operations', async (_req, res) => {
+    // A retry is a pending delivery that has already been tried at least once.
+    const waitingForRetry = { state: 'pending' as const, attempts: { $gt: 0 } }
     const [sent, pending, failed, retrying, next, last, recentFailures] = await Promise.all([
       store.events.countDocuments({ state: 'sent' }),
       store.events.countDocuments({ state: 'pending' }),
       store.events.countDocuments({ state: 'failed' }),
-      store.events.countDocuments({ state: 'pending', attempts: { $gt: 0 } }),
-      store.events.findOne(
-        { state: 'pending', attempts: { $gt: 0 } },
-        { sort: { nextAttempt: 1 }, projection: { nextAttempt: 1 } },
-      ),
+      store.events.countDocuments(waitingForRetry),
+      store.events.findOne(waitingForRetry, { sort: { nextAttempt: 1 }, projection: { nextAttempt: 1 } }),
       store.reports.findOne({ _id: 'daily' }),
       store.events
         .find({ state: 'failed' })
@@ -69,10 +69,13 @@ export function registerOperations(
         .project<Pick<Delivery<Date>, '_id' | 'attemptsLog'>>({ _id: 1, attemptsLog: 1 })
         .toArray(),
     ])
+    let worker: WorkerState = 'disabled'
+    if (webhookEnabled) worker = workerState?.() ?? 'stopped'
+
     res.json({
       checkedAt: clock().toISOString(),
       database: await databaseStatus(),
-      worker: webhookEnabled ? (workerState?.() ?? 'stopped') : 'disabled',
+      worker,
       lastReport: last ? { date: last.date, at: last.at.toISOString() } : null,
       recentFailures: recentFailures.map(({ _id, attemptsLog }) => ({
         _id,

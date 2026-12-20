@@ -13,6 +13,7 @@ export function EnquiryForm() {
   useEffect(() => {
     if (stage === 'sent') result.current?.focus()
   }, [stage])
+
   function field(name: keyof Enquiry) {
     return {
       name,
@@ -22,15 +23,17 @@ export function EnquiryForm() {
       'aria-describedby': errors[name] ? name + '-error' : undefined,
     }
   }
+
   function error(name: keyof Enquiry) {
+    const message = errors[name]?.[0]
+    if (!message) return null
     return (
-      errors[name] && (
-        <small role="alert" id={name + '-error'}>
-          {errors[name][0]}
-        </small>
-      )
+      <small role="alert" id={name + '-error'}>
+        {message}
+      </small>
     )
   }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (sending) return
@@ -41,7 +44,11 @@ export function EnquiryForm() {
     if (!parsed.success) {
       const fields = z.flattenError(parsed.error).fieldErrors
       setErrors(fields)
-      form.querySelector<HTMLInputElement>('[name="' + Object.keys(fields)[0] + '"]')?.focus()
+      const firstField = Object.keys(fields)[0]
+      if (firstField) {
+        const input = form.elements.namedItem(firstField)
+        if (input instanceof HTMLElement) input.focus()
+      }
       return
     }
     setErrors({})
@@ -65,7 +72,7 @@ export function EnquiryForm() {
       setStage('sent')
     } catch {
       setStage('ready')
-      setFailure('We couldn’t confirm delivery. Check your connection and try again.')
+      setFailure('We couldn’t tell if your enquiry went through. Check your connection and try again.')
     }
   }
   return (
@@ -76,7 +83,7 @@ export function EnquiryForm() {
           <h2 tabIndex={-1} ref={result}>
             Enquiry received
           </h2>
-          <p>Thanks for telling us about your business. We’ll follow up using the details you shared.</p>
+          <p>Thanks for getting in touch. We’ll call or email you.</p>
           <button className="outline" onClick={() => setStage('again')}>
             Send another enquiry
           </button>
@@ -86,8 +93,7 @@ export function EnquiryForm() {
           <div className="request-intro">
             <h2>Enquire about Lekha</h2>
             <p>
-              Tell us about your business and what you’d like to do with Lekha. We’ll follow up by phone or
-              email.
+              What would you like help with? Tell us a little about your work and we’ll call or email you.
             </p>
             <img src="/ledger.svg" alt="" width="400" height="260" loading="lazy" />
           </div>
@@ -139,11 +145,11 @@ export function EnquiryForm() {
               {error('phone')}
             </label>
             <label>
-              Company or business name
+              Business name or your own name
               <input
                 autoComplete="organization"
                 maxLength={100}
-                placeholder="Your name or business"
+                placeholder="Your business or name"
                 {...field('company')}
               />
               {error('company')}
@@ -168,7 +174,7 @@ export function EnquiryForm() {
               <textarea
                 rows={3}
                 maxLength={2000}
-                placeholder="For example, can I turn a client estimate into a GST invoice?"
+                placeholder="Can I turn a quote into a GST invoice?"
                 {...field('message')}
               />
               {error('message')}

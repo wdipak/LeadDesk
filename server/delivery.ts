@@ -2,11 +2,17 @@ import { log } from './log.js'
 import type { WorkerState } from '../shared/health.js'
 import type { Store } from './store.js'
 
-const retryDelays = [60, 300, 1800]
+const retryDelaysInSeconds = [60, 5 * 60, 30 * 60]
+
+function deliveryState(success: boolean, canRetry: boolean) {
+  if (success) return 'sent'
+  if (canRetry) return 'pending'
+  return 'failed'
+}
 
 export async function deliver(store: Store, url: string, now: Date, send = fetch, receiverSecret?: string) {
   // A crashed worker leaves a 30-second lease. The next worker reuses the same event ID.
-  const lease = new Date(+now + 30000)
+  const lease = new Date(now.getTime() + 30_000)
   const event = await store.events.findOneAndUpdate(
     { state: 'pending', nextAttempt: { $lte: now } },
     { $set: { nextAttempt: lease } },
@@ -15,14 +21,15 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
   if (!event) return false
   let success = false
   let outcome = 'Connection failed'
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': event._id,
+  }
+  if (receiverSecret) headers.Authorization = 'Bearer ' + receiverSecret
   try {
     const response = await send(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': event._id,
-        ...(receiverSecret ? { Authorization: 'Bearer ' + receiverSecret } : {}),
-      },
+      headers,
       body: JSON.stringify(event.payload),
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
@@ -33,14 +40,15 @@ export async function deliver(store: Store, url: string, now: Date, send = fetch
   } catch {
     /* Never log credentials, payloads or destination URLs. */
   }
-  const delay = retryDelays[event.attempts]
-  const state = success ? 'sent' : delay ? 'pending' : 'failed'
+  const delay = retryDelaysInSeconds[event.attempts]
+  const state = deliveryState(success, delay !== undefined)
+  const nextAttempt = new Date(now.getTime() + (delay ?? 0) * 1000)
   const saved = await store.events.updateOne(
     { _id: event._id, nextAttempt: lease, state: 'pending' },
     {
       $inc: { attempts: 1 },
       $push: { attemptsLog: { at: now, outcome } },
-      $set: { state, outcome, lastAttempt: now, nextAttempt: new Date(+now + (delay ?? 0) * 1000) },
+      $set: { state, outcome, lastAttempt: now, nextAttempt },
     },
   )
   log('webhook.attempt', {

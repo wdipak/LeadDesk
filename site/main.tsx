@@ -11,8 +11,9 @@ import './site.css'
 function Header() {
   const [showLink, setShowLink] = useState(false)
   useEffect(() => {
-    const hero = document.querySelector('.hero .action')!
-    const enquiry = document.getElementById('enquiry')!
+    const hero = document.querySelector('.hero .action')
+    const enquiry = document.getElementById('enquiry')
+    if (!hero || !enquiry) return
     let heroVisible = true
     let formVisible = false
     const observer = new IntersectionObserver(
@@ -67,8 +68,8 @@ function Lekha() {
               </span>
             </h1>
             <p>
-              Send GST invoices, track expenses and see who still owes you. Lekha works offline for
-              freelancers and businesses across India.
+              Lekha helps freelancers and businesses across India send GST invoices, track expenses and see
+              who still owes them money. It works offline too.
             </p>
             <a className="action" href="#enquiry">
               Send an enquiry <ArrowRight />
@@ -89,4 +90,7 @@ function Lekha() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<Lekha />)
+const root = document.getElementById('root')
+if (!root) throw new Error('The page is missing its root element.')
+
+createRoot(root).render(<Lekha />)

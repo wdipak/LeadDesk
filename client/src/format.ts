@@ -1,6 +1,7 @@
 import { budgets, statuses, type DailyReport, type Status } from '../../shared/leads'
-export const date = (iso: string, long = false) =>
-  new Date(iso).toLocaleString('en-IN', {
+
+export function date(iso: string, long = false) {
+  const formatted = new Date(iso).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: long ? 'numeric' : undefined,
@@ -8,8 +9,21 @@ export const date = (iso: string, long = false) =>
     minute: '2-digit',
     second: long ? '2-digit' : undefined,
     timeZone: 'Asia/Kolkata',
-  }) + (long ? ' IST' : '')
-export const title = (s: Status) => s[0]!.toUpperCase() + s.slice(1)
+  })
+  return long ? formatted + ' IST' : formatted
+}
+
+export function title(status: Status) {
+  return status.charAt(0).toUpperCase() + status.slice(1)
+}
+
+export function initials(name: string) {
+  const words = name.split(/\s+/, 2)
+  return words
+    .map((word) => word.charAt(0))
+    .join('')
+    .toUpperCase()
+}
 
 export function reportDate(date: string) {
   return new Date(date + 'T00:00:00+05:30').toLocaleDateString('en-IN', {

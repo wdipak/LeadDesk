@@ -1,10 +1,19 @@
-# LeadDesk benchmarks
+# How fast is LeadDesk?
 
-Measured on 20 December 2026 with k6 2.4.0. The live check measures response times over HTTPS. The local tests use synthetic data to show how the API behaves as the inbox grows. All times are in **milliseconds**. About 95% of requests finished within the reported p95 time.
+I ran two kinds of tests on 20 December 2026. I checked how quickly the live site answered one person. Then I used made-up enquiries on my computer to see what happens as the inbox grows.
 
-## Live API on Render
+**The slowest task was searching with part of an email address.** With a million leads, that took about a second in both V1 tests. Searching with a full phone number took just a few milliseconds.
 
-The [hosted app](https://leaddesk-swdz.onrender.com/admin) ran commit `486843f` on Render Free in Singapore, backed by MongoDB Atlas. The inbox was empty. All 120 timed reads passed their status and response checks.
+## How to read the numbers
+
+Times are in milliseconds (ms). There are 1,000 ms in a second. Lower times are faster.
+
+- **Median** is the middle time when you sort the results from fastest to slowest.
+- **p95** gives an idea of the slower requests. A p95 of 250 ms means about 95% of the requests finished within a quarter of a second.
+
+## The live site
+
+The [app on Render](https://leaddesk-swdz.onrender.com/admin) was running version `486843f` in Singapore on the free plan, with MongoDB Atlas. The inbox was empty. All 120 timed requests returned the expected results.
 
 | GET endpoint | Median | p95 |
 | --- | ---: | ---: |
@@ -13,16 +22,18 @@ The [hosted app](https://leaddesk-swdz.onrender.com/admin) ran commit `486843f` 
 | Yesterday’s summary · `/api/admin/overview` | 231.2 | 257.9 |
 | Operations · `/api/admin/operations` | 295.1 | 441.3 |
 
-One client signed in, warmed each endpoint once, then made 30 reads per endpoint in rotating order with a 400 ms pause between requests. Timings include network transfer and server work. They exclude sign-in, connection setup, browser rendering and cold starts. This small sample tells us how a warm service responded to one user. Production capacity under load remains untested.
+I signed in and made one practice request to each address before timing it. I then made 30 requests to each, changing the order and pausing 400 ms between requests.
 
-## V0 and V1 at one million leads
+The times include the trip to the server and back. They leave out signing in, opening a connection, waking up a sleeping server and drawing the page in a browser. This test can’t tell us how the live site would handle a busy team.
 
-These labels identify two Git snapshots for this comparison.
+## V0 and V1 with one million test leads
 
-- **V0** · `ce09cd5` — first commit with the [benchmark harness](scripts/benchmark.mjs).
-- **V1** · `486843f` — code deployed on Render at the time of the check.
+I picked two versions you can find in Git.
 
-The two timing columns show **p95 for run 1 / run 2**. Run 1 tested V0 then V1. Run 2 reversed the order. Each version used a fresh local replica set per run. Both versions use the same [inbox queries](server/inbox.ts).
+- **V0** · `ce09cd5` — the first version that included the [speed test](scripts/benchmark.mjs).
+- **V1** · `486843f` — the version running on Render when I tested the live site.
+
+I tested both on my computer, starting with a fresh database each time. I ran V0 first in the first round and V1 first in the second round. The two numbers in each timing column are **round 1 / round 2**. Virtual users are simulated visitors making requests at the same time.
 
 | Workload | Virtual users | Requests per run | V0 p95 | V1 p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -35,9 +46,9 @@ The two timing columns show **p95 for run 1 / run 2**. Run 1 tested V0 then V1. 
 | CSV export | 1 | 10 | 105.4 / 104.5 | 194.2 / 172.1 |
 | New enquiry | 10 | 100 | 27.3 / 17.8 | 75.6 / 25.3 |
 
-The faster version for the first inbox page changed when I reversed the test order. CSV exports were slower on V1 in both runs. With only ten exports per run, I’d repeat that test over a longer period before attributing the difference to a code change.
+Both versions use the same [code to load the inbox](server/inbox.ts). Each was faster in one round. V1 took longer to export a CSV in both rounds, but I’d repeat the test with more than ten downloads per round before drawing a conclusion.
 
-## Where V1 slows down
+## Why some searches take longer
 
 | Leads | First page p95 | Full mobile p95 | Partial email p95 |
 | ---: | ---: | ---: | ---: |
@@ -46,24 +57,24 @@ The faster version for the first inbox page changed when I reversed the test ord
 | 500,000 | 27.1 / 25.5 | 1.2 / 4.1 | 472.7 / 971.5 |
 | 1,000,000 | 49.1 / 79.9 | 1.4 / 5.1 | 1,034.1 / 1,058.0 |
 
-An exact mobile lookup can use the phone index. In both V1 runs, MongoDB’s execution plan examined one document for that lookup. A substring search for the same digits across name, email and phone scanned 1,000,100 documents, including the 100 new submissions. The partial email workload above uses a different search term per request.
+I tried looking up the same phone number two ways. With the full number, MongoDB used its phone index and checked just one record. When I asked it to look for those digits anywhere in a name, email or phone number, it checked all 1,000,100 records. That includes the 100 leads added during the test.
 
-I’d test a substring index first. For deep pages, I’d replace the offset with a cursor using the last lead’s creation time and ID.
+I’d try an index that can find parts of words. I’d also change how LeadDesk loads later pages. LeadDesk could start from the last lead you saw. That would save it from counting past half a million leads to find the next page.
 
-## Local test conditions
+## What I tested on my computer
 
-- Apple M5, 10 CPU cores, 16 GB RAM, Node.js 24.24.0 and MongoDB 8.3.16 with a 1 GB WiredTiger cache. The API and database ran on the same machine.
-- The [k6 workloads](scripts/load.js) ran in short bursts with a shared admin session. Twenty virtual users simulate concurrent requests to one inbox. The search and export samples are small enough that one slow response can affect p95.
-- Each dataset spreads leads evenly across four statuses and five budgets, with 50,000 leads per simulated day. At one million leads, the daily report covers 50,000 leads and the filtered CSV contains 10,000 rows.
-- The submission test uses 20 synthetic client IPs with five submissions each. All 3,680 local requests passed across the two versions, two runs and four dataset sizes. Each batch created exactly 100 new leads. Seeding, login and webhook delivery are outside the timed workloads.
+- I used an Apple M5 with 10 CPU cores and 16 GB of memory, Node.js 24.24.0, MongoDB 8.3.16 and k6 2.4.0. MongoDB had 1 GB of memory set aside for frequently used data.
+- The [test script](scripts/load.js) used one signed-in account. To test a busy inbox, it sent requests from 20 simulated users at once.
+- I split the test leads evenly across four statuses and five budgets. Each full day had 50,000 enquiries. With a million leads, yesterday’s report covered 50,000 leads and the CSV for one budget included 10,000 rows.
+- I sent five enquiries from each of 20 test IP addresses. Every batch created exactly 100 leads. Across both versions, both rounds and all four inbox sizes, all 3,680 requests passed. These times exclude setup and sign-in. The test didn’t send webhooks.
 
-## Reproduce the local tests
+## Run the tests yourself
 
-Use Node.js 24 and make sure k6 is on your PATH. Run these commands in a clean copy of either commit.
+Install Node.js 24 and k6. Open a copy of the version you want to test and run these commands.
 
 ```sh
 npm ci
 npm run benchmark
 ```
 
-For a shorter run, use `npm run benchmark -- 50000`. The harness starts its own API and database on loopback. It writes k6 summaries, `results.json` and `plans.json` to `.local/measurements/`. Save those files before repeating the run. The command never contacts the live API.
+For a shorter test, use `npm run benchmark -- 50000`. The script starts its own server and database on your computer. It never contacts the live site. You’ll find the timings in `.local/measurements/results.json` and the number of records MongoDB checked in `.local/measurements/plans.json`. Save a copy before running the test again.

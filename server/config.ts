@@ -37,11 +37,15 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   if (!cronSecret?.trim()) throw new Error('Set CRON_SECRET before starting LeadDesk.')
   if (new Set([adminPassword, cronSecret, sessionSecret]).size < 3)
     throw new Error('Use different values for ADMIN_PASSWORD, SESSION_SECRET and CRON_SECRET.')
+  // In development, events can wait in MongoDB until a receiver is set up.
   if (secure || webhookUrl) {
-    const url = webhookUrl && URL.canParse(webhookUrl) ? new URL(webhookUrl) : null
-    const localhost = url && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    if (!url || (url.protocol !== 'https:' && !(!secure && localhost && url.protocol === 'http:'))) {
-      throw new Error('Set WEBHOOK_URL to an HTTPS destination. Development also accepts HTTP on localhost.')
+    const urlError = 'Set WEBHOOK_URL to an HTTPS destination. Development also accepts HTTP on localhost.'
+    if (!webhookUrl || !URL.canParse(webhookUrl)) throw new Error(urlError)
+    const url = new URL(webhookUrl)
+    const localhost = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    const localHttp = !secure && localhost && url.protocol === 'http:'
+    if (url.protocol !== 'https:' && !localHttp) {
+      throw new Error(urlError)
     }
   }
   return {

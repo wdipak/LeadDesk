@@ -16,14 +16,15 @@ export function Panel({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
-    const dialog = ref.current!
+    const dialog = ref.current
+    if (!dialog) return
     dialog.showModal()
     return () => dialog.close()
   }, [])
 
   async function dismiss() {
-    const dialog = ref.current!
-    if (busy || dialog.classList.contains('closing')) return
+    const dialog = ref.current
+    if (!dialog || busy || dialog.classList.contains('closing')) return
     dialog.classList.add('closing')
     await Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished))
     if (dialog.open) close()

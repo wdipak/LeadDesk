@@ -6,10 +6,16 @@ export class ApiError extends Error {
     super(message)
   }
 }
+
+export function get<T>(path: string, signal: AbortSignal) {
+  return api<T>(path, 'GET', undefined, signal)
+}
+
 export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.timeout(20_000)
   const res = await fetch('/api' + path, {
     method,
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   })

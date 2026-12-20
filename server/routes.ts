@@ -36,12 +36,12 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
         return next()
       }
     }
-    if (
-      !['GET', 'HEAD'].includes(req.method) &&
-      (!req.is('application/json') ||
-        req.get('sec-fetch-site') === 'cross-site' ||
-        (origin && origin !== req.protocol + '://' + req.get('host')))
-    ) {
+    if (req.method === 'GET' || req.method === 'HEAD') return next()
+
+    const expectedOrigin = req.protocol + '://' + req.get('host')
+    const foreignOrigin = origin && origin !== expectedOrigin
+    const crossSite = req.get('sec-fetch-site') === 'cross-site'
+    if (foreignOrigin || crossSite || !req.is('application/json')) {
       return res.status(403).json({ error: 'Use a same-origin JSON request.' })
     }
     next()
@@ -67,9 +67,10 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
         .status(400)
         .json({ error: 'Check the enquiry details.', fields: z.flattenError(input.error).fieldErrors })
     const { website: _, ...contact } = input.data
-    if ((await store.submit(contact, clock())) === 'conflict') {
+    const result = await store.submit(contact, clock())
+    if (result === 'conflict') {
       return res.status(409).json({
-        error: 'We couldn’t match these contact details. Check the email and phone number together.',
+        error: 'Please check that your email and phone number are correct, then try again.',
       })
     }
     res.json({ ok: true })
@@ -84,8 +85,8 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
       lead: z.object({ _id: z.uuid() }),
     })
     router.post('/webhooks/qualified', body, async (req, res) => {
-      if (!timingSafeEqual(Buffer.from(hash(req.get('authorization') ?? '')), expected))
-        return res.sendStatus(401)
+      const received = Buffer.from(hash(req.get('authorization') ?? ''))
+      if (!timingSafeEqual(received, expected)) return res.sendStatus(401)
       const parsed = event.safeParse(req.body)
       if (!parsed.success || req.get('idempotency-key') !== parsed.data.id) return res.sendStatus(400)
       // Persist the first receipt even if the sender retries after a lost response.
@@ -111,8 +112,8 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
     const parsed = note.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Enter a note of 1 to 1,000 characters.' })
     const leadId = req.params.id
-    if (!(await store.leads.findOne({ _id: leadId }, { projection: { _id: 1 } })))
-      return res.status(404).json({ error: 'Lead not found.' })
+    const lead = await store.leads.findOne({ _id: leadId }, { projection: { _id: 1 } })
+    if (!lead) return res.status(404).json({ error: 'Lead not found.' })
     const entry = { kind: 'note' as const, at: clock(), text: parsed.data.text }
     await store.activity.insertOne({ leadId, ...entry })
     res.status(201).json(entry)

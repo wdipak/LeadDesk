@@ -3,11 +3,28 @@ import { Panel } from './Panel'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ChevronDown, Mail, Phone, NotebookPen } from 'lucide-react'
 import { statuses, type Activity, type Delivery, type Lead, type Status } from '../../shared/leads'
-import { api } from './api'
+import { api, get } from './api'
 import { date, title } from './format'
 
 type DeliveryResult = { delivery: Delivery | null; enabled: boolean }
 type Fail = (error: unknown) => string
+
+function deliveryStatus(event: Delivery, enabled: boolean) {
+  if (event.state === 'sent') return 'Delivered'
+  if (event.state === 'failed') return 'Failed after all attempts'
+  if (!enabled) return 'Queued · no webhook address yet'
+  if (event.attempts > 0) return 'Retry scheduled'
+  return 'Queued'
+}
+
+type StatusChange = Lead['history'][number] & { kind: 'status' }
+
+function activityTitle(item: Activity | StatusChange) {
+  if (item.kind === 'note') return 'Private note'
+  if (item.kind === 'revision') return 'Enquiry updated'
+  return title(item.from) + ' → ' + title(item.to)
+}
+
 export function Details({
   lead,
   close,
@@ -28,12 +45,7 @@ export function Details({
     let timer: number
     async function load() {
       try {
-        const result = await api<DeliveryResult>(
-          '/admin/leads/' + lead._id + '/delivery',
-          'GET',
-          undefined,
-          controller.signal,
-        )
+        const result = await get<DeliveryResult>('/admin/leads/' + lead._id + '/delivery', controller.signal)
         if (controller.signal.aborted) return
         setDelivery(result)
         if (result.enabled && result.delivery?.state === 'pending') timer = window.setTimeout(load, 5000)
@@ -98,15 +110,7 @@ export function Details({
         <div className="delivery" role="status">
           <b>Qualification webhook</b>
           <p>
-            {event.state === 'sent'
-              ? 'Delivered'
-              : event.state === 'failed'
-                ? 'Failed after all attempts'
-                : !delivery.enabled
-                  ? 'Queued · destination not configured'
-                  : event.attempts
-                    ? 'Retry scheduled'
-                    : 'Queued'}
+            {deliveryStatus(event, delivery.enabled)}
             {event.outcome && ' · ' + event.outcome}
           </p>
           {event.attemptsLog.length > 1 ? (
@@ -119,7 +123,7 @@ export function Details({
             )
           )}
           {event.state === 'pending' && delivery.enabled && event.attempts > 0 && (
-            <p>Next attempt · {date(event.nextAttempt, true)}</p>
+            <p>Next try · {date(event.nextAttempt, true)}</p>
           )}
         </div>
       )}
@@ -147,7 +151,7 @@ function Timeline({
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    api<Activity[]>(path + '/activity', 'GET', undefined, controller.signal)
+    get<Activity[]>(path + '/activity', controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) setEntries(items)
       })
@@ -172,13 +176,10 @@ function Timeline({
       setBusy(false)
     }
   }
-  const items = [
-    ...(entries ?? []),
-    ...lead.history
-      .slice()
-      .reverse()
-      .map((h) => ({ ...h, kind: 'status' as const })),
-  ].sort((a, b) => b.at.localeCompare(a.at))
+  // Status changes and notes come from different lists. Show the newest activity first.
+  const changes: StatusChange[] = lead.history.map((change) => ({ ...change, kind: 'status' }))
+  const items = [...(entries ?? []), ...changes.reverse()]
+  items.sort((a, b) => b.at.localeCompare(a.at))
   return (
     <section className="activity" aria-label="Lead activity">
       <div className="row">
@@ -200,7 +201,7 @@ function Timeline({
               maxLength={1000}
               value={text}
               disabled={busy}
-              placeholder="What do you want to remember?"
+              placeholder="What did you discuss? What happens next?"
               onChange={(e) => setText(e.target.value)}
             />
           </label>
@@ -242,11 +243,7 @@ function Timeline({
       <ol aria-live="polite">
         {items.map((item, i) => (
           <li key={item.at + item.kind + i}>
-            {item.kind === 'status'
-              ? title(item.from) + ' → ' + title(item.to)
-              : item.kind === 'note'
-                ? 'Private note'
-                : 'Enquiry updated'}
+            {activityTitle(item)}
             <time dateTime={item.at}>{date(item.at, true)}</time>
             {item.kind === 'note' && <p className="message">{item.text}</p>}
             {item.kind === 'revision' && (

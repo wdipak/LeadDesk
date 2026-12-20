@@ -6,8 +6,8 @@ type History = Pick<Delivery, '_id' | 'attemptsLog'>
 function failureReason(outcome: string) {
   if (outcome === 'HTTP 401' || outcome === 'HTTP 403') return 'Access denied'
   if (outcome === 'HTTP 429') return 'Too many requests'
-  if (outcome.startsWith('HTTP 5')) return 'Receiving service error'
-  if (outcome.startsWith('HTTP 4')) return 'Request rejected'
+  if (outcome.startsWith('HTTP 5')) return 'The receiving service had a problem'
+  if (outcome.startsWith('HTTP 4')) return 'The receiving service rejected the delivery'
   return outcome
 }
 
