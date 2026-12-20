@@ -57,5 +57,16 @@ With 20 staff, I’d give each person an account, record who changed each lead a
 
 ## With two more days
 
-- **Day one** — Add individual staff logins and show who made each status change.
-- **Day two** — Benchmark partial searches against a substring index and test large CSV exports for memory use.
+I kept this release focused on one business and one inbox. My two-day goal would be for a second business to set up LeadDesk, publish a form and run its sales pipeline without a developer.
+
+### Day one — Let a business onboard itself
+
+I’d give each business a private workspace, migrate Lekha into the first one and let owners invite managers and sales reps. Owners could brand a form, choose budget ranges, preview it on mobile and publish it as a hosted link or website embed. Each enquiry would carry the form and campaign it came from.
+
+I’d test isolation by submitting the same phone number to two businesses. Each should get its own lead. A repeat enquiry should update only the right workspace, and neither team should see the other’s records in search, exports or reports.
+
+### Day two — Take a lead from first contact to a sale
+
+I’d add a pipeline board with configurable stages and distribute new leads among reps in rotation. Each rep would start the day with a list of callbacks due. Managers could reassign overdue leads and compare response times and conversion rates by campaign.
+
+For handoffs, I’d use AI to summarize the enquiry history and draft a reply for the next rep to review. I’d test the full flow by reassigning an overdue lead, marking it **Won** after the follow-up and checking that the right campaign gets credit for exactly one sale.
