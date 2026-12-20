@@ -4,11 +4,15 @@ LeadDesk collects enquiries from the Lekha website in a private inbox. Search by
 
 [Enquiry form](https://lekha-7qd.pages.dev/#enquiry) · [Admin dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Benchmarks](BENCHMARKS.md)
 
+The primary repository is on [GitLab](https://gitlab.com/wdipak/leaddesk). Render deploys from its `main` branch. The [GitHub copy](https://github.com/wdipak/LeadDesk) shares the same commit history.
+
 ## Run locally
 
-Use Node.js 24 and npm. The first run downloads MongoDB and starts a local replica set.
+Use Node.js 24 and npm. If you cloned from GitHub, start with `npm ci` in the project folder. The first run downloads MongoDB and starts a local replica set.
 
 ```sh
+git clone https://gitlab.com/wdipak/leaddesk.git
+cd leaddesk
 npm ci
 npm run dev
 ```
