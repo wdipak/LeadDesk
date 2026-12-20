@@ -1,121 +1,69 @@
-# LeadDesk performance
+# LeadDesk benchmarks
 
-At 50,000 leads per day the average intake is **0.58 requests per second**. The dataset grows by 1.5 million rows in 30 days and 18.25 million in a year. My first bottleneck was inbox reads. With one million rows, each simultaneous page request was counting every status again.
+Measured on 20 December 2026 with k6 2.4.0. The live check measures response times over HTTPS. The local tests use synthetic data to show how the API behaves as the inbox grows. All times are in **milliseconds**. About 95% of requests finished within the reported p95 time.
 
-These figures come from the earlier local single-inbox benchmark. The current harness uses the Lekha collections. Production performance on Render and Atlas can differ.
+## Live API on Render
 
-## What changed
+The [hosted app](https://leaddesk-swdz.onrender.com/admin) ran commit `486843f` on Render Free in Singapore, backed by MongoDB Atlas. The inbox was empty. All 120 timed reads passed their status and response checks.
 
-I ran the same k6 workloads before and after changing the inbox queries. The table shows HTTP p95 in milliseconds at one million leads. Lower is better.
-
-| Workload | Before | After |
+| GET endpoint | Median | p95 |
 | --- | ---: | ---: |
-| Inbox, 20 concurrent users | 1,494.7 | 47.2 |
-| Page 41,667, five concurrent users | 1,017.2 | 463.5 |
-| Budget and status | 199.2 | 15.2 |
-| Full mobile number | 1,491.2 | 4.1 |
-| Email fragment | 1,687.9 | 1,169.8 |
+| Readiness · `/api/ready` | 166.4 | 210.6 |
+| Inbox · `/api/admin/leads` | 230.3 | 247.2 |
+| Yesterday’s summary · `/api/admin/overview` | 231.2 | 257.9 |
+| Operations · `/api/admin/operations` | 295.1 | 441.3 |
 
-- I added compound indexes on status and on budget plus status, both ending in creation time and ID. Concurrent page requests with identical filters share the same in-flight count queries. A local write advances the revision, and completed counts are discarded. This avoids a cache expiry delay. Each server coordinates its own reads.
-- A complete Indian mobile number now uses equality on the phone index. Previously the server searched all three fields with regular expressions. The two paths have different semantics for a name or email containing a full phone number. A shorter fragment still searches all three fields.
-- For text search I used one MongoDB match followed by a facet for rows and counts. **Partial search still missed the 500 ms target** at one million. I would evaluate a substring index with representative queries next. I would use a creation time and ID cursor for deep navigation.
+One client signed in, warmed each endpoint once, then made 30 reads per endpoint in rotating order with a 400 ms pause between requests. Timings include network transfer and server work. They exclude sign-in, connection setup, browser rendering and cold starts. This small sample tells us how a warm service responded to one user. Production capacity under load remains untested.
 
-### Query evidence
+## V0 and V1 at one million leads
 
-The harness also runs MongoDB `explain("executionStats")` for a known mobile number. The final sample included the 100 newly submitted leads. Both filters found one match.
+These labels identify two Git snapshots for this comparison.
 
-| Filter | Documents examined | Index keys examined | Execution time |
-| --- | ---: | ---: | ---: |
-| Literal substring over name, email and phone | 1,000,100 | 0 | 906 ms |
-| Phone equality | 1 | 1 | <1 ms |
+- **V0** · `ce09cd5` — first commit with the [benchmark harness](scripts/benchmark.mjs).
+- **V1** · `486843f` — code deployed on Render at the time of the check.
 
-## Targets and reliability
+The two timing columns show **p95 for run 1 / run 2**. Run 1 tested V0 then V1. Run 2 reversed the order. Each version used a fresh local replica set per run. Both versions use the same [inbox queries](server/inbox.ts).
 
-- **HTTP response p95 under 300 ms** was met for submissions, reports, exports, first pages, budget/status filters and full phone lookups at every size. Deep pagination exceeded 300 ms at one million and partial email search exceeded it from 500,000.
-- **Dashboard p95 under 500 ms** was met in every optimized sample except the million-row partial search.
-- **Legitimate request failures under 1%**. All 920 requests in the optimized run passed the HTTP and response-content checks. Each group of 100 submissions also produced exactly 100 distinct stored leads.
-- **Zero duplicate leads in the contention tests**. Four simultaneous identical POSTs through two API instances sharing a database created one lead and three revisions. The two instances shared the IP quota. A separate six-request race admitted five and rejected one.
-- **Zero lost webhook events in the tested failures**. A rejected POST survived reopening the store and kept its original event ID. Two concurrent qualifications and an abandoned lease produced one event, reclaimed once by competing workers. Four connection failures left a visible failed event. Delivery is at least once. The receiver must deduplicate by event ID.
-
-The contention, quota and webhook results come from [integration tests](tests/leads.test.ts) with controlled time and simulated receiver failures. They are separate from k6. The lease test models a crash after acceptance. It does not kill an operating system process.
-
-## Test conditions
-
-I ran k6 2.4.0, Node 24.24.0 and MongoDB 8.3.16 on the same Apple M5 Mac with 10 CPU cores and 16 GB of memory. The tier was local development, with a one-node WiredTiger replica set configured for a 1 GB cache. No Render, Atlas, TLS or internet latency was involved.
-
-The [harness](scripts/benchmark.mjs) starts the compiled Express app on a random loopback port, signs in once, and grows a temporary database in batches. The fixture distributes four statuses and five budgets evenly, with 50,000 records per IST day, short messages, unique contact keys and empty status histories. Seeding is outside the timed requests.
-
-The [k6 script](scripts/load.js) runs one workload at a time with a fixed number of iterations and no think time. Admin requests share the test session. The 20-user case models concurrent requests, not 20 separate logins. The test proxy represents 20 synthetic visitors per write burst with five submissions each. The normal quota and transaction logic run throughout.
-
-- Inbox pages contain 12 leads. Deep pagination skips roughly half the database. The combined filter selects one budget and Qualified.
-- Search uses different known numbers and email fragments, each with one match.
-- The daily endpoint reads up to 50,000 leads from yesterday. CSV downloads one budget for that date, including all matching pages. That is 200 rows at 1,000 leads and 10,000 rows at every larger size. The script checks the line count.
-- The worker is disabled in k6. This test does not measure webhook throughput, full-database exports or steady-state production capacity. Caches are not reset between workloads. These short bursts have small sample sizes, especially the ten-request searches and CSVs. Repeat under a sustained mixed workload on the target tier before setting service objectives.
-
-## Measured results
-
-Each row gives the **median / p95 in milliseconds**, followed by **requests per second** for that burst. Rates include client-side iteration overhead. VUs are virtual users. Each scale ran 230 requests with zero failed checks.
-
-### 1,000 leads
-
-| Workload | VUs | Requests | Median / p95 (ms) | Req/s |
+| Workload | Virtual users | Requests per run | V0 p95 | V1 p95 |
 | --- | ---: | ---: | ---: | ---: |
-| Inbox | 20 | 40 | 9.5 / 37.9 | 934.3 |
-| Deep page | 5 | 20 | 4.8 / 6.9 | 848.5 |
-| Budget + status | 5 | 20 | 2.9 / 4.5 | 1,425.4 |
-| Full phone | 1 | 10 | 0.9 / 1.5 | 857.1 |
-| Partial email | 1 | 10 | 1.9 / 2.7 | 453.1 |
-| Daily report | 2 | 20 | 1.6 / 38.2 | 366.0 |
-| CSV | 1 | 10 | 3.3 / 6.5 | 243.8 |
-| Submit | 10 | 100 | 15.2 / 22.2 | 590.6 |
+| First inbox page | 20 | 40 | 116.5 / 55.9 | 49.1 / 79.9 |
+| Page 41,667 | 5 | 20 | 648.9 / 505.6 | 455.4 / 528.1 |
+| Budget + status | 5 | 20 | 17.6 / 20.5 | 10.3 / 12.3 |
+| Full mobile number | 1 | 10 | 9.2 / 1.8 | 1.4 / 5.1 |
+| Partial email | 1 | 10 | 2,383.1 / 997.6 | 1,034.1 / 1,058.0 |
+| Daily report | 2 | 20 | 49.6 / 32.0 | 39.9 / 39.1 |
+| CSV export | 1 | 10 | 105.4 / 104.5 | 194.2 / 172.1 |
+| New enquiry | 10 | 100 | 27.3 / 17.8 | 75.6 / 25.3 |
 
-### 50,000 leads
+The faster version for the first inbox page changed when I reversed the test order. CSV exports were slower on V1 in both runs. With only ten exports per run, I’d repeat that test over a longer period before attributing the difference to a code change.
 
-| Workload | VUs | Requests | Median / p95 (ms) | Req/s |
-| --- | ---: | ---: | ---: | ---: |
-| Inbox | 20 | 40 | 8.9 / 23.7 | 1,604.7 |
-| Deep page | 5 | 20 | 20.8 / 23.8 | 227.1 |
-| Budget + status | 5 | 20 | 1.9 / 3.1 | 2,061.6 |
-| Full phone | 1 | 10 | 0.9 / 1.4 | 904.6 |
-| Partial email | 1 | 10 | 44.9 / 45.6 | 22.2 |
-| Daily report | 2 | 20 | 31.9 / 35.2 | 60.2 |
-| CSV | 1 | 10 | 80.4 / 96.8 | 11.2 |
-| Submit | 10 | 100 | 14.7 / 16.8 | 669.7 |
+## Where V1 slows down
 
-### 500,000 leads
+| Leads | First page p95 | Full mobile p95 | Partial email p95 |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 38.4 / 37.6 | 2.3 / 1.7 | 5.4 / 2.5 |
+| 50,000 | 23.2 / 22.9 | 1.4 / 1.3 | 46.7 / 46.0 |
+| 500,000 | 27.1 / 25.5 | 1.2 / 4.1 | 472.7 / 971.5 |
+| 1,000,000 | 49.1 / 79.9 | 1.4 / 5.1 | 1,034.1 / 1,058.0 |
 
-| Workload | VUs | Requests | Median / p95 (ms) | Req/s |
-| --- | ---: | ---: | ---: | ---: |
-| Inbox | 20 | 40 | 25.9 / 28.6 | 729.5 |
-| Deep page | 5 | 20 | 193.2 / 210.5 | 25.1 |
-| Budget + status | 5 | 20 | 5.1 / 6.7 | 862.9 |
-| Full phone | 1 | 10 | 1.0 / 1.5 | 853.5 |
-| Partial email | 1 | 10 | 429.1 / 433.7 | 2.3 |
-| Daily report | 2 | 20 | 31.6 / 33.3 | 62.5 |
-| CSV | 1 | 10 | 78.2 / 84.4 | 11.8 |
-| Submit | 10 | 100 | 13.8 / 16.1 | 703.4 |
+An exact mobile lookup can use the phone index. In both V1 runs, MongoDB’s execution plan examined one document for that lookup. A substring search for the same digits across name, email and phone scanned 1,000,100 documents, including the 100 new submissions. The partial email workload above uses a different search term per request.
 
-### 1,000,000 leads
+I’d test a substring index first. For deep pages, I’d replace the offset with a cursor using the last lead’s creation time and ID.
 
-| Workload | VUs | Requests | Median / p95 (ms) | Req/s |
-| --- | ---: | ---: | ---: | ---: |
-| Inbox | 20 | 40 | 46.6 / 47.2 | 404.6 |
-| Deep page | 5 | 20 | 427.4 / 463.5 | 11.5 |
-| Budget + status | 5 | 20 | 14.0 / 15.2 | 365.7 |
-| Full phone | 1 | 10 | 3.2 / 4.1 | 289.7 |
-| Partial email | 1 | 10 | 863.8 / 1,169.8 | 1.1 |
-| Daily report | 2 | 20 | 31.3 / 36.5 | 62.2 |
-| CSV | 1 | 10 | 82.9 / 129.4 | 10.1 |
-| Submit | 10 | 100 | 13.8 / 18.8 | 701.0 |
+## Local test conditions
 
-## Reproduce
+- Apple M5, 10 CPU cores, 16 GB RAM, Node.js 24.24.0 and MongoDB 8.3.16 with a 1 GB WiredTiger cache. The API and database ran on the same machine.
+- The [k6 workloads](scripts/load.js) ran in short bursts with a shared admin session. Twenty virtual users simulate concurrent requests to one inbox. The search and export samples are small enough that one slow response can affect p95.
+- Each dataset spreads leads evenly across four statuses and five budgets, with 50,000 leads per simulated day. At one million leads, the daily report covers 50,000 leads and the filtered CSV contains 10,000 rows.
+- The submission test uses 20 synthetic client IPs with five submissions each. All 3,680 local requests passed across the two versions, two runs and four dataset sizes. Each batch created exactly 100 new leads. Seeding, login and webhook delivery are outside the timed workloads.
 
-Install Node 24, npm and Grafana k6 on your PATH. From the repository root run the following commands.
+## Reproduce the local tests
+
+Use Node.js 24 and make sure k6 is on your PATH. Run these commands in a clean copy of either commit.
 
 ```sh
 npm ci
-npm test
 npm run benchmark
 ```
 
-For a smaller run, use `npm run benchmark -- 50000` to stop after 1,000 and 50,000 leads. The harness accepts only the four dataset sizes. It creates its own database and credentials and shuts down the replica set on completion. It never reads the app's database URI. The latest per-workload k6 summaries, `results.json` and `plans.json` go to `.local/measurements/`. The command benchmarks the current implementation. The before column records the original local run.
+For a shorter run, use `npm run benchmark -- 50000`. The harness starts its own API and database on loopback. It writes k6 summaries, `results.json` and `plans.json` to `.local/measurements/`. Save those files before repeating the run. The command never contacts the live API.

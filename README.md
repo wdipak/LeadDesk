@@ -45,9 +45,9 @@ Run `npm run build` to type-check and build the app. [Render](render.yaml) runs 
 
 ## Scaling to 50,000 leads a day and 20 staff
 
-I’d address inbox searches first. At 50,000 leads a day, the inbox grows by 1.5 million records every 30 days, even though intake averages just 0.58 leads per second.
+I’d address partial searches first. At 50,000 leads a day, the inbox grows by 1.5 million records every 30 days, even though intake averages just 0.58 leads per second.
 
-In a [local benchmark](BENCHMARKS.md) with one million leads and 20 concurrent readers, repeated status counts pushed inbox p95 latency to 1,495 ms. I added compound indexes and let concurrent requests share the same count query. That cut p95 to 47 ms. Partial email searches still took 1,170 ms at p95. I’d test a substring index and replace deep page offsets with a cursor based on creation time and lead ID.
+In [two local runs](BENCHMARKS.md) with one million leads, the first inbox page took 49–80 ms at p95 with 20 concurrent readers. Even with a single reader, partial email searches took 1.03–1.06 seconds at p95. A full mobile number uses an index, while a fragment can require scanning the entire collection. I’d test a substring index and replace deep page offsets with a cursor based on creation time and lead ID.
 
 With 20 staff, I’d give each person an account, record who changed each lead and reject edits based on stale data. I’d also test traffic bursts against the hosted database and monitor the oldest pending webhook during receiver outages.
 
