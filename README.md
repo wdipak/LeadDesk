@@ -4,15 +4,15 @@ When someone fills in the form on the Lekha website, their message goes to a pri
 
 [Enquiry form](https://lekha-7qd.pages.dev/#enquiry) · [Admin dashboard](https://leaddesk-swdz.onrender.com/admin) · [Operations guide](OPERATIONS.md) · [Speed tests](BENCHMARKS.md)
 
-[GitLab](https://gitlab.com/wdipak/leaddesk) is the main repository. Render runs the app from its `main` branch. There’s also a [private copy on GitHub](https://github.com/wdipak/LeadDesk).
+The [source code is public on GitHub](https://github.com/wdipak/LeadDesk). Render deploys the same code from the `main` branch on GitLab.
 
 ## Run it on your computer
 
 Install Node.js 24 and npm. If you already have the code, open the project folder and start with `npm ci`.
 
 ```sh
-git clone https://gitlab.com/wdipak/leaddesk.git
-cd leaddesk
+git clone https://github.com/wdipak/LeadDesk.git
+cd LeadDesk
 npm ci
 npm run dev
 ```
