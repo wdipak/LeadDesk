@@ -13,7 +13,7 @@ Times are in milliseconds (ms). There are 1,000 ms in a second. Lower times are 
 
 ## The live site
 
-The [app on Render](https://leaddesk-swdz.onrender.com/admin) was running version `486843f` in Singapore on the free plan, with MongoDB Atlas. The inbox was empty. All 120 timed requests returned the expected results.
+The [live app](https://leaddesk-swdz.onrender.com/admin) was running version `486843f` with an empty inbox. All 120 timed requests returned the expected results.
 
 | GET endpoint | Median | p95 |
 | --- | ---: | ---: |
@@ -63,7 +63,7 @@ I’d try an index that can find parts of words. I’d also change how LeadDesk 
 
 ## What I tested on my computer
 
-- I used an Apple M5 with 10 CPU cores and 16 GB of memory, Node.js 24.24.0, MongoDB 8.3.16 and k6 2.4.0. MongoDB had 1 GB of memory set aside for frequently used data.
+- I used Node.js 24.24.0, MongoDB 8.3.16 and k6 2.4.0 on a machine with 10 CPU cores and 16 GB of memory. MongoDB had 1 GB of memory set aside for frequently used data.
 - The [test script](scripts/load.js) used one signed-in account. To test a busy inbox, it sent requests from 20 simulated users at once.
 - I split the test leads evenly across four statuses and five budgets. Each full day had 50,000 enquiries. With a million leads, yesterday’s report covered 50,000 leads and the CSV for one budget included 10,000 rows.
 - I sent five enquiries from each of 20 test IP addresses. Every batch created exactly 100 leads. Across both versions, both rounds and all four inbox sizes, all 3,680 requests passed. These times exclude setup and sign-in. The test didn’t send webhooks.

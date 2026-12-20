@@ -29,7 +29,7 @@ Open **Daily summary → Yesterday**. On a phone, choose **Summary**. You’ll s
 
 Select any count above zero to see the leads behind it. **Copy summary** copies the date and totals without customer details. If copying is blocked, select the text and copy it yourself.
 
-**Operations → Daily report** shows the last time a reporting tool asked for a report and got a result. Viewing the dashboard doesn’t change that time. If a report is missing, give your admin the last request time and ask them to check the reporting tool.
+**Operations → Daily report** shows the last successful request from a reporting tool. Opening the dashboard doesn’t request a report. If you see **No requests yet** or **Older report** when you expected a new one, ask your admin to check when the tool last ran and whether its request succeeded.
 
 ## The site won’t open
 

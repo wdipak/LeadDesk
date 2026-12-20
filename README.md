@@ -23,7 +23,9 @@ The first run downloads MongoDB and sets up a local database. Keep the terminal 
 2. Open the [local inbox](http://localhost:5173/admin). Use the email and password in `.local/dev.env`. LeadDesk creates this file for you.
 3. Send another message with the same email or phone. Refresh the inbox and look under **Activity → Previous enquiry** to see the first message.
 
-Press Ctrl+C to stop the app. Your local data stays in `.local/mongodb`. Run `npm test` to check the app with a separate, temporary database.
+Press Ctrl+C to stop the app. Your local data stays in `.local/mongodb`.
+
+The [six automated tests](tests/leads.test.ts) run against a temporary database with `npm test`. They cover form validation, repeat enquiries and the hourly limit per IP, including simultaneous submissions to two servers.
 
 ## How it works
 
@@ -39,16 +41,16 @@ Press Ctrl+C to stop the app. Your local data stays in `.local/mongodb`. Run `np
 
 ## Settings
 
-You can run the app locally without changing any settings. To use your own values, copy [.env.example](.env.example) to `.env.local`. For a live site, set these values on the host or in a private `.env` file. Keep passwords and secrets out of Git.
+You can run the app locally without changing any settings. To use your own values, copy [.env.example](.env.example) to `.env.local`. For a live site, set these values on the host or in a private `.env` file. Use different values for the admin password and each secret. Keep them out of Git.
 
 | Variable | What to enter |
 | --- | --- |
 | `MONGODB_URI` | A MongoDB connection string that includes the database name. Use a replica set or sharded cluster so related changes can be saved together. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The email and password for the dashboard. |
 | `SESSION_SECRET` | A random value of at least 32 characters. LeadDesk uses it to check that the sign-in cookie hasn’t been changed. |
-| `CRON_SECRET` | The value the reporting tool sends in `X-Cron-Secret`. Use a different value from the password and session secret. |
+| `CRON_SECRET` | The value the reporting tool sends in `X-Cron-Secret`. |
 | `WEBHOOK_URL` | The HTTPS address that receives qualified leads. Locally you can use HTTP on localhost or leave this blank to keep deliveries waiting. |
-| `WEBHOOK_SECRET` | A separate secret for the built-in receiver. Render creates it for you. |
+| `WEBHOOK_SECRET` | Only required for the built-in receiver on Render. The deployment template generates a secret of at least 32 characters. |
 | `PORT`, `NODE_ENV` | The server uses port 3000 by default. `npm run dev` sets the app to development mode. |
 | `LEKHA_ORIGIN` | Public website address. The dashboard links here and the API accepts enquiries from this site. |
 | `LEADDESK_ORIGIN` | Dashboard and API address. The form and Cloudflare security policy both use this address with `/api/enquiries` appended. |
@@ -61,9 +63,7 @@ You can run the app locally without changing any settings. To use your own value
 
 ## AI assistance
 
-I used AI to help generate visual assets, refine the interface and user experience, and improve accessibility. I also used it to debug and refactor code, identify edge cases, write automated tests, [benchmark performance](BENCHMARKS.md), improve documentation, and troubleshoot deployment issues.
-
-I made the final decisions about the product’s functionality, design, and technical approach.
+I used AI to help build the React form and dashboard, write the Express routes and implement duplicate handling and rate limits in MongoDB. I also used it to generate visual assets, improve usability and accessibility, debug and refactor code, write tests, [measure performance](BENCHMARKS.md), edit documentation and troubleshoot deployment.
 
 ## Scaling to 50,000 leads a day and 20 staff
 
@@ -79,23 +79,14 @@ I’d also give each person their own login so we can see who changed a lead. If
 
 ### Day one — Let a business set up its own inbox
 
-I’d make Lekha the first business on LeadDesk. A second business could sign up, invite staff, choose budget ranges and put a branded enquiry form on its website without asking me to edit the code.
+I’d let a business invite staff and add its own enquiry form to its website. I’d assign new enquiries to staff in turn and show each person who still needs a first call.
 
-I’d assign new leads to staff in turn. Each person would have a call list and a button to record the first call. Managers could reassign overdue calls and see how long people waited for a reply. When a lead moves to **Won** on the sales board, I’d credit the sale to the campaign that brought it in.
-
-I’d test this by submitting the same phone number to both businesses. Each should get its own lead. Changing one should leave the other untouched, including in searches, exports and reports.
+I’d test this by submitting the same phone number to two businesses. Each should get its own lead. Changes in one inbox should stay private, including in searches, exports and reports.
 
 ### Day two — Connect the inbox to an AI assistant
 
-I’d build a small Model Context Protocol (MCP) server so a salesperson could ask Antigravity a question before starting work.
+I’d connect Antigravity to LeadDesk through a small Model Context Protocol (MCP) server so a salesperson could ask a question before starting work.
 
 > Which of my leads from yesterday have a budget of ₹10,000 or more and still need a first call?
 
-I’d use the TypeScript MCP SDK and start the server locally through Antigravity using `stdio`. I’d define two read-only tools and check their inputs with Zod.
-
-- `daily_summary` would reuse the dashboard’s report logic to count enquiries by status and budget.
-- `list_follow_ups` would filter by date, budget and call status, then return a short list with links to the leads.
-
-Both tools would call the LeadDesk API with a token tied to the salesperson’s account. The API would check which leads they can see, even if they ask the assistant for another team’s list. Phone numbers and private notes would stay in the dashboard.
-
-If there’s time, I’d let the assistant suggest a callback time. The salesperson would confirm it in LeadDesk. I’d test what happens if a teammate has already made the call while the suggestion was open. LeadDesk should show the update and skip the extra reminder.
+I’d start with two read-only tools. One would reuse the daily report. The other would return links to leads that need a call. The API would check the salesperson’s access on every request. Phone numbers and private notes would stay in the dashboard.
