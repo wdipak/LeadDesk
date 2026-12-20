@@ -1,7 +1,9 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Mail, Phone, NotebookPen } from 'lucide-react'
+import { Select } from '../../shared/controls'
+import { limits } from '../../shared/limits'
 import { AttemptHistory } from './AttemptHistory'
 import { Panel } from './Panel'
-import { useEffect, useState, type FormEvent } from 'react'
-import { ChevronDown, Mail, Phone, NotebookPen } from 'lucide-react'
 import { statuses, type Activity, type Delivery, type Lead, type Status } from '../../shared/leads'
 import { api, get } from './api'
 import { date, title } from './format'
@@ -85,21 +87,18 @@ export function Details({
       </a>
       <div className="row status-row">
         <b>Status</b>
-        <span className="select">
-          <select
-            aria-label="Lead status"
-            value={lead.status}
-            disabled={busy}
-            onChange={(e) => change(e.target.value as Status)}
-          >
-            {statuses.map((s) => (
-              <option value={s} key={s}>
-                {title(s)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown />
-        </span>
+        <Select
+          aria-label="Lead status"
+          value={lead.status}
+          disabled={busy}
+          onChange={(e) => change(e.target.value as Status)}
+        >
+          {statuses.map((s) => (
+            <option value={s} key={s}>
+              {title(s)}
+            </option>
+          ))}
+        </Select>
       </div>
       {error && <small role="alert">{error}</small>}
       <h3>Setup budget</h3>
@@ -198,7 +197,7 @@ function Timeline({
             <textarea
               autoFocus
               rows={3}
-              maxLength={1000}
+              maxLength={limits.note}
               value={text}
               disabled={busy}
               placeholder="What did you discuss? What happens next?"

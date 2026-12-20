@@ -10,5 +10,5 @@
     "noEmit": false,
     "noEmitOnError": true
   },
-  "include": ["server", "shared"]
+  "include": ["server", "shared/**/*.ts"]
 }

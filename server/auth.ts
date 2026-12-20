@@ -4,6 +4,7 @@ import session from 'express-session'
 import passport from 'passport'
 import { Strategy } from 'passport-local'
 import { z } from 'zod'
+import { limits } from '../shared/limits.js'
 import { hour, type Store } from './store.js'
 
 export interface AuthSettings {
@@ -16,8 +17,8 @@ export interface AuthSettings {
 
 const credentials = z
   .object({
-    email: z.string().trim().max(254).email().toLowerCase(),
-    password: z.string().min(1).max(1024),
+    email: z.string().trim().max(limits.email).email().toLowerCase(),
+    password: z.string().min(1).max(limits.password),
   })
   .strict()
 const maxAge = 8 * hour

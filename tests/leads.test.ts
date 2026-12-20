@@ -20,6 +20,7 @@ const adminPassword = randomUUID()
 const adminEmail = 'admin@example.test'
 const sessionSecret = randomUUID()
 const cronSecret = randomUUID()
+const lekhaOrigin = 'https://shop.example.test'
 const contact = {
   name: 'Anita Das',
   company: 'Strata',
@@ -70,6 +71,7 @@ function instance(
     render: overrides.secure,
     settings: {
       store,
+      lekhaOrigin,
       adminEmail,
       sessionSecret,
       adminPassword,
@@ -679,8 +681,7 @@ it('accepts same-origin enquiries and rejects cross-site or non-JSON posts', asy
 })
 
 it('accepts the Lekha site only on the public JSON endpoint, including validation and rate errors', async () => {
-  const origin = 'https://lekha-7qd.pages.dev'
-  const headers = { Origin: origin, 'Sec-Fetch-Site': 'cross-site' }
+  const headers = { Origin: lekhaOrigin, 'Sec-Fetch-Site': 'cross-site' }
   const api = request(instance({ secure: true }))
   const preflight = await api
     .options('/api/enquiries')
@@ -688,36 +689,35 @@ it('accepts the Lekha site only on the public JSON endpoint, including validatio
     .set('Access-Control-Request-Method', 'POST')
     .set('Access-Control-Request-Headers', 'content-type')
     .expect(204)
-    .expect('Access-Control-Allow-Origin', origin)
+    .expect('Access-Control-Allow-Origin', lekhaOrigin)
     .expect('Access-Control-Allow-Methods', 'POST')
     .expect('Access-Control-Allow-Headers', 'Content-Type')
   expect(preflight.headers['access-control-allow-credentials']).toBeUndefined()
   const send = () => api.post('/api/enquiries').set(headers)
   await send().type('form').send(contact).expect(403)
-  await send().send({}).expect(400).expect('Access-Control-Allow-Origin', origin)
+  await send().send({}).expect(400).expect('Access-Control-Allow-Origin', lekhaOrigin)
   for (let i = 0; i < 4; i++) {
-    await send().send(contact).expect(200).expect('Access-Control-Allow-Origin', origin)
+    await send().send(contact).expect(200).expect('Access-Control-Allow-Origin', lekhaOrigin)
   }
-  await send().send(contact).expect(429).expect('Access-Control-Allow-Origin', origin)
+  await send().send(contact).expect(429).expect('Access-Control-Allow-Origin', lekhaOrigin)
   expect(await store.leads.countDocuments()).toBe(1)
 })
 
 it('keeps the login and inbox private and refuses other Pages origins', async () => {
   const api = request(instance({ secure: true }))
-  const site = 'https://lekha-7qd.pages.dev'
   await api
     .post('/api/login')
-    .set('Origin', site)
+    .set('Origin', lekhaOrigin)
     .send({ email: adminEmail, password: adminPassword })
     .expect(403)
   await api
     .options('/api/admin/leads')
-    .set('Origin', site)
+    .set('Origin', lekhaOrigin)
     .set('Access-Control-Request-Method', 'POST')
     .expect(403)
-  const inbox = await api.get('/api/admin/leads').set('Origin', site).expect(401)
+  const inbox = await api.get('/api/admin/leads').set('Origin', lekhaOrigin).expect(401)
   expect(inbox.headers['access-control-allow-origin']).toBeUndefined()
-  for (const origin of ['https://unrelated.pages.dev', site + '.example.org', 'null']) {
+  for (const origin of ['https://unrelated.pages.dev', lekhaOrigin + '.example.org', 'null']) {
     const res = await api.post('/api/enquiries').set('Origin', origin).send(contact).expect(403)
     expect(res.headers['access-control-allow-origin']).toBeUndefined()
   }

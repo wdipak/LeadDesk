@@ -7,6 +7,7 @@ import { startWorker } from './delivery.js'
 
 const {
   port,
+  lekhaOrigin,
   dev,
   render,
   secure,
@@ -38,6 +39,7 @@ const app = createApp({
   render,
   settings: {
     store,
+    lekhaOrigin,
     secure,
     adminEmail,
     sessionSecret,

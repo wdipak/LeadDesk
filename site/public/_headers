@@ -1,5 +1,0 @@
-/*
-  Content-Security-Policy: default-src 'self'; connect-src https://leaddesk-swdz.onrender.com/api/enquiries; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
-  Referrer-Policy: strict-origin-when-cross-origin
-  X-Content-Type-Options: nosniff
-  Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -50,6 +50,10 @@ You can run the app locally without changing any settings. To use your own value
 | `WEBHOOK_URL` | The HTTPS address that receives qualified leads. Locally you can use HTTP on localhost or leave this blank to keep deliveries waiting. |
 | `WEBHOOK_SECRET` | A separate secret for the built-in receiver. Render creates it for you. |
 | `PORT`, `NODE_ENV` | The server uses port 3000 by default. `npm run dev` sets the app to development mode. |
+| `LEKHA_ORIGIN` | Public website address. The dashboard links here and the API accepts enquiries from this site. |
+| `LEADDESK_ORIGIN` | Dashboard and API address. The form and Cloudflare security policy both use this address with `/api/enquiries` appended. |
+
+[public.env](public.env) holds the two public defaults. To change domains, set the overrides before building both sites. Use HTTPS addresses without paths. Set the same `LEKHA_ORIGIN` when starting the API. During local development, the form always sends enquiries through the local proxy.
 
 ## How the live site runs
 

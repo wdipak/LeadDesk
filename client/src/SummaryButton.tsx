@@ -1,6 +1,7 @@
-import { Panel } from './Panel'
 import { useEffect, useState } from 'react'
 import { ArrowRight, ChartColumn, Copy, Check, ChevronRight, LoaderCircle } from 'lucide-react'
+import { StatusBadge } from './InboxControls'
+import { Panel } from './Panel'
 import { budgets, statuses, type Overview, type Status } from '../../shared/leads'
 import { get } from './api'
 import { reportDate, summaryText } from './format'
@@ -132,7 +133,7 @@ function Report({ report, webhook, period, view }: Overview & { period: Period; 
           <h3>Current status</h3>
           {statuses.map((s) => (
             <button key={s} className="report-row" disabled={!byStatus[s]} onClick={() => view(date, s)}>
-              <span className={'badge ' + s}>{s}</span>
+              <StatusBadge status={s} />
               <b>{byStatus[s]}</b>
               <ChevronRight />
             </button>

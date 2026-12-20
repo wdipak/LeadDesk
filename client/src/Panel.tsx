@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { IconButton } from './InboxControls'
 
 export function Panel({
   title,
@@ -45,9 +46,9 @@ export function Panel({
       <div className={'panel ' + className}>
         <div className="row panel-heading">
           <strong>{title}</strong>
-          <button className="square" disabled={busy} aria-label={'Close ' + className} onClick={dismiss}>
+          <IconButton disabled={busy} label={'Close ' + className} onClick={dismiss}>
             <X />
-          </button>
+          </IconButton>
         </div>
         {children}
       </div>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowUpRight,
-  ArrowRight,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -10,10 +9,13 @@ import {
   Mail,
   Inbox,
 } from 'lucide-react'
+import { SubmitButton } from '../../shared/controls'
+import { limits } from '../../shared/limits'
 import { api, get, ApiError, problem } from './api'
 import { Dashboard } from './Dashboard'
 import { SummaryButton } from './SummaryButton'
 import { OperationsButton } from './OperationsButton'
+import logo from './leaddesk.svg?no-inline'
 import './admin.css'
 
 export function Admin() {
@@ -59,7 +61,7 @@ export function Admin() {
     )
   const brand = (
     <a className="brand" href="/admin">
-      <img src="/mark.svg" alt="" width="42" height="42" />
+      <img src={logo} alt="" width="42" height="42" />
       LeadDesk
     </a>
   )
@@ -68,7 +70,7 @@ export function Admin() {
       className="quiet website"
       aria-label="Lekha website"
       title="Lekha website"
-      href="https://lekha-7qd.pages.dev/"
+      href={import.meta.env.LEKHA_ORIGIN + '/'}
     >
       <span>Lekha website</span> <ArrowUpRight />
     </a>
@@ -157,7 +159,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
           type="email"
           name="email"
           id="email"
-          maxLength={254}
+          maxLength={limits.email}
           required
           autoComplete="username"
           placeholder="you@company.com"
@@ -171,7 +173,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
           type={show ? 'text' : 'password'}
           name="password"
           required
-          maxLength={1024}
+          maxLength={limits.password}
           autoComplete="current-password"
           placeholder="Enter your password"
         />
@@ -184,17 +186,7 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
         </button>
       </div>
       {error && <small role="alert">{error}</small>}
-      <button className="primary" disabled={busy}>
-        {busy ? (
-          <>
-            Signing in <LoaderCircle className="spin" />
-          </>
-        ) : (
-          <>
-            Sign in <ArrowRight />
-          </>
-        )}
-      </button>
+      <SubmitButton busy={busy} label="Sign in" busyLabel="Signing in" />
     </form>
   )
 }

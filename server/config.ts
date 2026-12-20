@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { limits } from '../shared/limits.js'
+import { readOrigin } from './origins.js'
 
 const port = z.coerce.number().int().min(1).max(65535).default(3000)
 
@@ -28,11 +30,11 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   if (!mongoUri || !/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
     throw new Error('Set MONGODB_URI to a MongoDB replica set connection string.')
   }
-  if (!adminEmail || !z.string().max(254).email().safeParse(adminEmail).success)
+  if (!adminEmail || !z.string().max(limits.email).email().safeParse(adminEmail).success)
     throw new Error('Set ADMIN_EMAIL to the dashboard account email.')
   if (!sessionSecret || sessionSecret.trim().length < 32)
     throw new Error('Set SESSION_SECRET to a random secret of at least 32 characters.')
-  if (!adminPassword?.trim() || adminPassword.length > 1024)
+  if (!adminPassword?.trim() || adminPassword.length > limits.password)
     throw new Error('Set ADMIN_PASSWORD before starting LeadDesk.')
   if (!cronSecret?.trim()) throw new Error('Set CRON_SECRET before starting LeadDesk.')
   if (new Set([adminPassword, cronSecret, sessionSecret]).size < 3)
@@ -50,6 +52,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   }
   return {
     port: port.parse(env.PORT),
+    lekhaOrigin: readOrigin(env, 'LEKHA_ORIGIN'),
     dev,
     render,
     secure,

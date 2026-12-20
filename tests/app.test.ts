@@ -42,6 +42,20 @@ describe('startup configuration', () => {
     CRON_SECRET: 'test-cron',
     WEBHOOK_URL: 'https://example.test/qualified',
   }
+  it('uses the configured public site origin without its trailing slash', () => {
+    const settings = readConfig({ ...complete, LEKHA_ORIGIN: 'https://shop.example.test/' })
+    expect(settings.lekhaOrigin).toBe('https://shop.example.test')
+  })
+  it.each([
+    '',
+    'http://shop.example.test',
+    'https://*.example.test',
+    'https://shop.example.test/form',
+    'https://user@shop.example.test',
+    'https://shop.example.test?query',
+  ])('rejects invalid public site origin %j', (value) => {
+    expect(() => readConfig({ ...complete, LEKHA_ORIGIN: value })).toThrow('LEKHA_ORIGIN')
+  })
   it.each(['ADMIN_EMAIL', 'SESSION_SECRET', 'ADMIN_PASSWORD', 'CRON_SECRET', 'WEBHOOK_URL'])(
     'reports missing %s',
     (key) => {

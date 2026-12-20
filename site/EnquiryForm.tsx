@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Check, ChevronDown, LoaderCircle } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { z } from 'zod'
-import { budgets, enquiry, type Enquiry } from '../shared/leads'
+import { BudgetOptions, Select, SubmitButton } from '../shared/controls'
+import { limits } from '../shared/limits'
+import { enquiry, type Enquiry } from '../shared/leads'
 import './enquiry.css'
 
+type FieldName = keyof Enquiry
+type FieldErrors = Partial<Record<FieldName, string[]>>
+
 export function EnquiryForm() {
-  const [errors, setErrors] = useState<Partial<Record<keyof Enquiry, string[]>>>({})
+  const [errors, setErrors] = useState<FieldErrors>({})
   const [failure, setFailure] = useState('')
   const [stage, setStage] = useState<'ready' | 'sending' | 'sent' | 'again'>('ready')
   const sending = stage === 'sending'
@@ -14,7 +19,7 @@ export function EnquiryForm() {
     if (stage === 'sent') result.current?.focus()
   }, [stage])
 
-  function field(name: keyof Enquiry) {
+  function field(name: FieldName) {
     return {
       name,
       required: true,
@@ -24,7 +29,7 @@ export function EnquiryForm() {
     }
   }
 
-  function error(name: keyof Enquiry) {
+  function error(name: FieldName) {
     const message = errors[name]?.[0]
     if (!message) return null
     return (
@@ -54,8 +59,7 @@ export function EnquiryForm() {
     setErrors({})
     setStage('sending')
     try {
-      const url = import.meta.env.DEV ? '/api/enquiries' : 'https://leaddesk-swdz.onrender.com/api/enquiries'
-      const response = await fetch(url, {
+      const response = await fetch(import.meta.env.ENQUIRY_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
@@ -103,7 +107,7 @@ export function EnquiryForm() {
             noValidate
             aria-label="Lekha enquiry"
             onInput={(e) => {
-              const name = (e.target as HTMLInputElement).name as keyof Enquiry
+              const name = (e.target as HTMLInputElement).name as FieldName
               if (errors[name]) setErrors({ ...errors, [name]: undefined })
             }}
           >
@@ -112,7 +116,7 @@ export function EnquiryForm() {
               <input
                 autoFocus={stage === 'again'}
                 autoComplete="name"
-                maxLength={100}
+                maxLength={limits.name}
                 placeholder="Your full name"
                 {...field('name')}
               />
@@ -123,7 +127,7 @@ export function EnquiryForm() {
               <input
                 type="email"
                 autoComplete="email"
-                maxLength={254}
+                maxLength={limits.email}
                 placeholder="you@example.com"
                 {...field('email')}
               />
@@ -138,7 +142,7 @@ export function EnquiryForm() {
                   inputMode="numeric"
                   autoComplete="tel-national"
                   placeholder="10 digits"
-                  maxLength={16}
+                  maxLength={limits.phoneInput}
                   {...field('phone')}
                 />
               </span>
@@ -148,7 +152,7 @@ export function EnquiryForm() {
               Business name or your own name
               <input
                 autoComplete="organization"
-                maxLength={100}
+                maxLength={limits.name}
                 placeholder="Your business or name"
                 {...field('company')}
               />
@@ -156,24 +160,19 @@ export function EnquiryForm() {
             </label>
             <label className="wide">
               Setup budget
-              <span className="select">
-                <select defaultValue="" {...field('budget')}>
-                  <option value="" disabled>
-                    Select a budget range
-                  </option>
-                  {budgets.map((b) => (
-                    <option key={b}>{b}</option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </span>
+              <Select defaultValue="" {...field('budget')}>
+                <option value="" disabled>
+                  Select a budget range
+                </option>
+                <BudgetOptions />
+              </Select>
               {error('budget')}
             </label>
             <label className="wide">
               Message
               <textarea
                 rows={3}
-                maxLength={2000}
+                maxLength={limits.message}
                 placeholder="Can I turn a quote into a GST invoice?"
                 {...field('message')}
               />
@@ -189,17 +188,7 @@ export function EnquiryForm() {
                 {failure}
               </small>
             )}
-            <button className="primary wide" disabled={sending}>
-              {sending ? (
-                <>
-                  Sending… <LoaderCircle className="spin" />
-                </>
-              ) : (
-                <>
-                  Send enquiry <ArrowRight />
-                </>
-              )}
-            </button>
+            <SubmitButton wide busy={sending} label="Send enquiry" busyLabel="Sending…" />
           </form>
         </>
       )}

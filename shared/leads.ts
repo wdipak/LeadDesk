@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { limits } from './limits.js'
 
 // The public site's content policy disallows runtime code generation.
 if ('document' in globalThis) z.config({ jitless: true })
@@ -17,19 +18,23 @@ const line = (label: string) =>
     .string()
     .trim()
     .min(1, 'Enter your ' + label)
-    .max(100, 'Use 100 characters or fewer')
+    .max(limits.name, 'Use ' + limits.name + ' characters or fewer')
     .regex(/^[^\p{Cc}]+$/u, 'Use a single line')
 export const enquiry = z
   .object({
     name: line('name'),
-    email: z.string().trim().max(254).email('Enter a valid email address').toLowerCase(),
+    email: z.string().trim().max(limits.email).email('Enter a valid email address').toLowerCase(),
     phone: z
       .string()
       .trim()
       .regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number'),
     company: line('business name or your own name'),
     budget: z.enum(budgets, { error: 'Choose a budget range' }),
-    message: z.string().trim().min(1, 'Enter a message').max(2000, 'Use 2,000 characters or fewer'),
+    message: z
+      .string()
+      .trim()
+      .min(1, 'Enter a message')
+      .max(limits.message, 'Use ' + limits.message.toLocaleString('en-IN') + ' characters or fewer'),
     website: z.string().max(0).optional(),
   })
   .strict()
@@ -74,4 +79,4 @@ export type Activity<T = string> =
   | { kind: 'note'; text: string; at: T }
   | { kind: 'revision'; previousMessage: string; previousBudget: Contact['budget']; at: T }
 
-export const note = z.object({ text: z.string().trim().min(1).max(1000) }).strict()
+export const note = z.object({ text: z.string().trim().min(1).max(limits.note) }).strict()

@@ -6,12 +6,14 @@ import type { DatabaseStatus } from '../shared/health.js'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { enquiry, note, statuses } from '../shared/leads.js'
+import { limits } from '../shared/limits.js'
 import { timingSafeEqual } from 'node:crypto'
 import { hash, hour } from './store.js'
 
 export interface Settings extends AuthSettings, OperationsSettings {
   clock?: () => Date
   receiverSecret?: string
+  lekhaOrigin?: string
 }
 
 export function routes(settings: Settings, databaseStatus: () => DatabaseStatus | Promise<DatabaseStatus>) {
@@ -23,7 +25,7 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
     res.set('Cache-Control', 'no-store')
     const origin = req.get('origin')
     // The public site can submit an enquiry without using an admin cookie.
-    if (req.path === '/enquiries' && origin === 'https://lekha-7qd.pages.dev') {
+    if (req.path === '/enquiries' && origin && origin === settings.lekhaOrigin) {
       res.vary('Origin')
       if (req.method === 'OPTIONS' && req.get('Access-Control-Request-Method') === 'POST') {
         res.set('Access-Control-Allow-Origin', origin)
@@ -110,7 +112,10 @@ export function routes(settings: Settings, databaseStatus: () => DatabaseStatus 
   })
   router.post('/admin/leads/:id/notes', body, async (req, res) => {
     const parsed = note.safeParse(req.body)
-    if (!parsed.success) return res.status(400).json({ error: 'Enter a note of 1 to 1,000 characters.' })
+    if (!parsed.success) {
+      const max = limits.note.toLocaleString('en-IN')
+      return res.status(400).json({ error: 'Enter a note of 1 to ' + max + ' characters.' })
+    }
     const leadId = req.params.id
     const lead = await store.leads.findOne({ _id: leadId }, { projection: { _id: 1 } })
     if (!lead) return res.status(404).json({ error: 'Lead not found.' })

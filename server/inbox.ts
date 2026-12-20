@@ -3,12 +3,13 @@ import { pipeline } from 'node:stream/promises'
 import type { Filter } from 'mongodb'
 import type { Router } from 'express'
 import { z } from 'zod'
+import { limits } from '../shared/limits.js'
 import { csvHeader, csvLead } from '../shared/csv.js'
 import { budgets, statuses, type Status } from '../shared/leads.js'
 import { emptyCounts, search, type RecordLead, type Store } from './store.js'
 
 const filters = z.object({
-  q: z.string().trim().max(254).optional(),
+  q: z.string().trim().max(limits.search).optional(),
   budget: z.enum(budgets).optional(),
   status: z.enum(statuses).optional(),
   date: z.iso.date().optional(),

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -13,7 +12,10 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { budgets, statuses, type Lead, type Page, type Status } from '../../shared/leads'
+import { BudgetOptions, Select } from '../../shared/controls'
+import { limits } from '../../shared/limits'
+import { IconButton, StatusBadge } from './InboxControls'
+import { statuses, type Lead, type Page, type Status } from '../../shared/leads'
 import { get, ApiError } from './api'
 import type { View } from './SummaryButton'
 import { Details } from './Details'
@@ -135,15 +137,9 @@ export function Dashboard({
         <div className="row dash-title">
           <h1>Lead inbox</h1>
           <div className="admin-actions">
-            <button
-              className="square"
-              aria-label="Refresh leads"
-              title="Refresh leads"
-              disabled={loading}
-              onClick={refreshLeads}
-            >
+            <IconButton label="Refresh leads" showTooltip disabled={loading} onClick={refreshLeads}>
               <RefreshCw className={loading ? 'spin' : ''} />
-            </button>
+            </IconButton>
             <button
               className="primary"
               aria-label="Export CSV"
@@ -192,44 +188,38 @@ export function Dashboard({
               <Search />
               <input
                 type="search"
-                maxLength={254}
+                maxLength={limits.search}
                 placeholder="Name, email or phone"
                 aria-label="Search leads"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-            <div className="select budget-filter">
-              <SlidersHorizontal />
-              <select
-                aria-label="Filter budget"
-                value={budget}
-                onChange={(e) => {
-                  setBudget(e.target.value)
-                  setPage(1)
-                }}
-              >
-                <option value="">All budgets</option>
-                {budgets.map((b) => (
-                  <option key={b}>{b}</option>
-                ))}
-              </select>
-              <ChevronDown />
-            </div>
-            <div className="select status-filter">
-              <select
-                aria-label="Filter status"
-                value={status}
-                onChange={(event) => filterByStatus(event.target.value)}
-              >
-                {statusOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label} ({option.count ?? '–'})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown />
-            </div>
+            <Select
+              wrapperClass="budget-filter"
+              icon={<SlidersHorizontal />}
+              aria-label="Filter budget"
+              value={budget}
+              onChange={(e) => {
+                setBudget(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">All budgets</option>
+              <BudgetOptions />
+            </Select>
+            <Select
+              wrapperClass="status-filter"
+              aria-label="Filter status"
+              value={status}
+              onChange={(event) => filterByStatus(event.target.value)}
+            >
+              {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} ({option.count ?? '–'})
+                </option>
+              ))}
+            </Select>
           </div>
           {error && (
             <div className="notice" role="alert">
@@ -259,7 +249,7 @@ export function Dashboard({
                     </span>
                     <span>{lead.company}</span>
                     <span>{lead.budget}</span>
-                    <span className={'badge ' + lead.status}>{title(lead.status)}</span>
+                    <StatusBadge status={lead.status} />
                     <span>{date(lead.createdAt)}</span>
                     <ChevronRight />
                   </button>
@@ -269,23 +259,21 @@ export function Dashboard({
                     {offset + 1}–{offset + data.leads.length} of {data.total}
                   </span>
                   <div>
-                    <button
-                      className="square"
+                    <IconButton
+                      label="Previous page"
                       disabled={page === 1 || loading}
-                      aria-label="Previous page"
                       onClick={() => setPage(page - 1)}
                     >
                       <ChevronLeft />
-                    </button>
+                    </IconButton>
                     Page {page} of {pages}
-                    <button
-                      className="square"
+                    <IconButton
+                      label="Next page"
                       disabled={page === pages || loading}
-                      aria-label="Next page"
                       onClick={() => setPage(page + 1)}
                     >
                       <ChevronRight />
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               </>
@@ -307,7 +295,7 @@ export function Dashboard({
                 ) : (
                   <>
                     <p>You’ll see new enquiries here when someone fills in the Lekha form.</p>
-                    <a className="outline" href="https://lekha-7qd.pages.dev/#enquiry">
+                    <a className="outline" href={import.meta.env.LEKHA_ORIGIN + '/#enquiry'}>
                       View enquiry form <ArrowUpRight />
                     </a>
                   </>
