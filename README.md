@@ -59,6 +59,12 @@ You can run the app locally without changing any settings. To use your own value
 
 `npm run build` checks the TypeScript code and builds both sites. [Render](render.yaml) runs `npm start` for the dashboard and API. On Render, LeadDesk uses `RENDER_EXTERNAL_URL` to turn `/api/webhooks/qualified` into a full address. Cloudflare Pages serves the public form from `dist/pages`.
 
+## AI assistance
+
+I used AI to help generate visual assets, refine the interface and user experience, and improve accessibility. I also used it to debug and refactor code, identify edge cases, write automated tests, [benchmark performance](BENCHMARKS.md), improve documentation, and troubleshoot deployment issues.
+
+I made the final decisions about the product’s functionality, design, and technical approach.
+
 ## Scaling to 50,000 leads a day and 20 staff
 
 **I’d expect search to slow down first.** At 50,000 new leads a day, we’d have 1.5 million leads in a month.
